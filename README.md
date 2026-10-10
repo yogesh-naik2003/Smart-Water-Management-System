@@ -1,86 +1,87 @@
-# Smart Water Management System (SpringBoard_Batch4)
+# 💧 AquaTrack - Smart Residential Water Management System
 
-A comprehensive Spring Boot-based water utility and billing management application designed to manage apartments, households, residents, water meters, usage logs, and automated billing for residential communities.
+AquaTrack is a full-stack, enterprise-grade web application designed to solve the growing concern of residential water wastage in urban apartment communities. It provides integrated tools to monitor household consumption, allocate shared water purchase costs fairly, and trigger real-time conservation alerts.
 
-## Overview
+## ✨ Key Features
 
-This project provides a robust backend foundation for a full-scale water utility management system, completing all 4 weeks of feature requirements:
+- **🔐 Secure Authentication**: Full JWT-based login and registration system with Role-Based Access Control (Admin vs. Resident).
+- **📊 Real-time Dashboard**: A premium, glassmorphism-styled React dashboard featuring smooth Framer Motion animations and Recharts data visualization.
+- **📁 CSV Bulk Upload Engine**: Admins can upload raw CSV water meter logs. The Spring Boot backend parses, validates, and stores the records automatically.
+- **💰 Tiered Billing Engine**: Automatically calculates per-household water bills based on actual metered consumption using a configurable tiered tariff system.
+- **🚨 Anomaly Detection (Alert Centre)**: A scheduled backend engine that scans daily consumption and automatically flags abnormal usage spikes as potential leak indicators.
+- **🐳 Fully Dockerized**: Spin up the entire platform (PostgreSQL, Spring Boot Backend, and Nginx-served React Frontend) with a single command.
 
-- **Authentication & Security:** JWT-based user registration and login, with role-based access control (Admin & Resident).
-- **Core Entities Management:** Track Apartments, Households, Residents, and configure Water Meters.
-- **Water Usage Logging:** Record daily meter readings for households.
-- **Tiered Tariff Billing Engine:** Dynamically calculates per-household water charges based on metered consumption volume using configurable rate tiers.
-- **Bulk Water Purchase Tracking:** Apportions total apartment bulk water costs (e.g., from tankers) across households using a flat area-based distribution as a fallback.
-- **Billing Cycle Management:** Open, manage, and finalize billing cycles to generate itemized household invoices.
-- **Automated Alert Engine:** A background `@Scheduled` anomaly detection job that catches high-usage threshold breaches and flags statistical outliers (> 2σ above the household average) as potential leaks.
-- **PostgreSQL Persistence:** Complete automated schema initialization via Flyway migrations connected to a serverless Neon PostgreSQL cloud database.
+## 🛠️ Technology Stack
 
-## Tech Stack
+**Frontend:**
+- React 18 (TypeScript)
+- Vite
+- Framer Motion (Animations)
+- Recharts (Data Visualization)
+- Lucide React (Icons)
+- Vanilla CSS (Glassmorphism & Responsiveness)
 
-- **Java 21**
-- **Spring Boot 3.2.4**
-- **Spring Web MVC (REST APIs)**
-- **Spring Data JPA & Hibernate**
-- **Spring Security (Stateless JWT Auth)**
-- **PostgreSQL (Neon Cloud DB)**
-- **Flyway** (Database Migrations)
-- **Maven** (Build Tool)
-- **JUnit 5 & Mockito** (Unit & Integration Testing)
+**Backend:**
+- Java 21
+- Spring Boot 3
+- Spring Security 6 (JWT)
+- Spring Data JPA
+- Flyway (Database Migrations)
+- PostgreSQL (Neon Serverless)
 
-## Database Setup
+**DevOps:**
+- Docker & Docker Compose
+- Nginx (Reverse Proxy & Static File Serving)
 
-The project uses a cloud-based **Neon PostgreSQL** database. The schema is automatically initialized and migrated using **Flyway**.
+---
 
-### Configuration
+## 🚀 Getting Started
 
-The application is already configured to connect to the Neon database in `src/main/resources/application.properties`:
+### Option 1: Run via Docker (Recommended)
+You can run the entire stack (Database, Backend, and Frontend) instantly using Docker.
 
-```properties
-spring.datasource.url=jdbc:postgresql://<neon-host-url>/neondb?sslmode=require&channel_binding=require
-spring.datasource.username=<neon_user>
-spring.datasource.password=<neon_password>
+1. Ensure **Docker Desktop** is running.
+2. Open a terminal in the root directory and run:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Open your browser and navigate to `http://localhost`. 
 
-spring.jpa.hibernate.ddl-auto=validate
-spring.flyway.enabled=true
-spring.flyway.locations=classpath:db/migration
+*(Note: The initial build will take a few minutes as it downloads the base images, compiles the Java Maven backend, and builds the React production bundle).*
+
+### Option 2: Run Locally (Without Docker)
+
+**Prerequisites:** Java 21, Node.js 20+, and PostgreSQL.
+
+**1. Database Setup:**
+Update `src/main/resources/application.properties` with your PostgreSQL credentials. 
+
+**2. Start the Spring Boot Backend:**
+```bash
+./mvnw.cmd spring-boot:run
 ```
+*The backend will start on port 8081.*
 
-## Run the Project
-
-### Prerequisites
-- **Java 21** installed and configured in `JAVA_HOME`.
-- Internet connection to communicate with the Neon cloud database.
-
-### Running the Application
-
-Using the Maven wrapper on Windows (PowerShell):
-
-```powershell
-$env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.10"
-.\mvnw.cmd clean install
-.\mvnw.cmd spring-boot:run
+**3. Start the React Frontend:**
+```bash
+cd frontend
+npm install
+npm run dev
 ```
+*The frontend will start on port 5173. Navigate to `http://localhost:5173`.*
 
-The server runs on **port 8081** by default to prevent conflicts with other services:
-`http://localhost:8081/api/...`
+---
 
-### Running the Test Suite
+## 🏗️ Architecture & Modules
 
-All Service methods and Controllers are covered by comprehensive unit tests and H2-backed integration tests.
+1. **`HouseholdModule`**: Manages the mapping of physical apartments to registered users and their respective water meters.
+2. **`UsageLogsModule`**: Handles the ingestion of CSV data, validates entries, and stores them in the `water_usage_logs` table.
+3. **`AlertEngineService`**: Runs automated health checks on the consumption data, flagging `OVERUSE` anomalies.
+4. **`BillingService`**: Aggregates monthly data, applies the `TariffPlan` tiers, and generates final `Invoice` records.
 
-```powershell
-$env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.10"
-.\mvnw.cmd test
-```
+## 🎨 UI/UX Design Philosophy
 
-## Security Notes
+The interface was designed with a "Premium & Modern" aesthetic. It utilizes deep blues and vibrant gradients, heavy use of CSS backdrop-filters (glassmorphism), and subtle micro-animations on hover and page transitions to ensure the platform feels responsive, alive, and highly engaging for both residents and admins.
 
-- CSRF is disabled for API usage.
-- Session management is stateless (JWT).
-- Public access is permitted for `/api/auth/**` and `/error`.
-- All other endpoints are strictly authenticated.
-
-## Current Status
-
-**Status: 100% COMPLETE.** 
-All four weeks of the core development lifecycle are finished, fully tested (0 failures), and integrated into the Neon cloud environment. 
+---
+*Built as a capstone project for SpringBoard Batch 4.*
