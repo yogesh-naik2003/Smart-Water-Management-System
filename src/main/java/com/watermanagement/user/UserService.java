@@ -36,7 +36,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-
     public User login(String email, String password) {
         User user = userRepository.findByEmail(email)
             .orElseThrow(() ->
@@ -49,4 +48,8 @@ public class UserService {
         return user;
     }
 
+    public User findByEmail(String email) {
+        return userRepository.findByEmail(email)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
 }
