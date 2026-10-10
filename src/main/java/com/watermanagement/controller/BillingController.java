@@ -7,19 +7,26 @@ import com.watermanagement.entity.BillingCycle;
 import com.watermanagement.entity.BulkWaterPurchase;
 import com.watermanagement.service.BillingService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import com.watermanagement.service.InvoicePdfService;
 
 @RestController
 @RequestMapping("/api/apartments/{apartmentId}")
 public class BillingController {
 
     private final BillingService billingService;
+    private final InvoicePdfService invoicePdfService;
 
-    public BillingController(BillingService billingService) {
+    public BillingController(BillingService billingService, InvoicePdfService invoicePdfService) {
         this.billingService = billingService;
+        this.invoicePdfService = invoicePdfService;
     }
 
     @PostMapping("/billing-cycles")
@@ -37,5 +44,17 @@ public class BillingController {
     @PostMapping("/billing-cycles/{cycleId}/finalize")
     public List<InvoiceResponse> finalizeBillingCycle(@PathVariable Long apartmentId, @PathVariable Long cycleId) {
         return billingService.finalizeBillingCycle(cycleId);
+    }
+
+    @GetMapping("/invoices/{invoiceId}/pdf")
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long apartmentId, @PathVariable Long invoiceId) {
+        byte[] pdfBytes = invoicePdfService.generateInvoicePdf(invoiceId);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", "invoice_" + invoiceId + ".pdf");
+        headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+
+        return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
     }
 }

@@ -27,6 +27,11 @@ public class HouseholdController {
         return householdService.getHousehold(householdId);
     }
 
+    @GetMapping("/households")
+    public java.util.List<HouseholdResponse> getAllHouseholds() {
+        return householdService.getAllHouseholds();
+    }
+
     @PostMapping("/households/{id}/residents")
     @ResponseStatus(HttpStatus.CREATED)
     public ResidentResponse assignResident(@PathVariable("id") Long householdId, @Valid @RequestBody ResidentRequest request) {

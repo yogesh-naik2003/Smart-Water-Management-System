@@ -44,6 +44,12 @@ public class HouseholdService {
         return new HouseholdResponse(household.getId(), household.getApartment().getId(), household.getHouseNumber());
     }
 
+    public java.util.List<HouseholdResponse> getAllHouseholds() {
+        return householdRepository.findAll().stream()
+                .map(h -> new HouseholdResponse(h.getId(), h.getApartment().getId(), h.getHouseNumber()))
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     @Transactional
     public ResidentResponse assignResident(Long householdId, ResidentRequest request) {
         Household household = householdRepository.findById(householdId)

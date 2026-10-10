@@ -25,11 +25,14 @@ public class BillingService {
     private final WaterUsageLogRepository usageLogRepository;
     private final BulkWaterPurchaseRepository bulkWaterPurchaseRepository;
     private final ApartmentRepository apartmentRepository;
+    private final ResidentRepository residentRepository;
+    private final EmailService emailService;
 
     public BillingService(BillingCycleRepository billingCycleRepository, InvoiceRepository invoiceRepository,
                           TariffPlanRepository tariffPlanRepository, HouseholdRepository householdRepository,
                           WaterMeterRepository meterRepository, WaterUsageLogRepository usageLogRepository,
-                          BulkWaterPurchaseRepository bulkWaterPurchaseRepository, ApartmentRepository apartmentRepository) {
+                          BulkWaterPurchaseRepository bulkWaterPurchaseRepository, ApartmentRepository apartmentRepository,
+                          ResidentRepository residentRepository, EmailService emailService) {
         this.billingCycleRepository = billingCycleRepository;
         this.invoiceRepository = invoiceRepository;
         this.tariffPlanRepository = tariffPlanRepository;
@@ -38,6 +41,8 @@ public class BillingService {
         this.usageLogRepository = usageLogRepository;
         this.bulkWaterPurchaseRepository = bulkWaterPurchaseRepository;
         this.apartmentRepository = apartmentRepository;
+        this.residentRepository = residentRepository;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -130,7 +135,18 @@ public class BillingService {
             BigDecimal totalAmount = baseCharge.add(sharedCharge).add(invoice.getAdjustments());
             invoice.setTotalAmount(totalAmount);
 
-            generatedInvoices.add(invoiceRepository.save(invoice));
+            Invoice savedInvoice = invoiceRepository.save(invoice);
+            generatedInvoices.add(savedInvoice);
+
+            // Notify residents
+            List<Resident> residents = residentRepository.findByHouseholdId(household.getId());
+            for (Resident resident : residents) {
+                if (resident.getUser() != null) {
+                    String emailBody = String.format("Dear %s,\nYour water bill for %s is ready.\nAmount Due: $%s\nMetered Consumption: %s KL",
+                            resident.getFullName(), cycle.getName(), totalAmount, totalConsumption);
+                    emailService.sendEmail(resident.getUser().getEmail(), "New Water Bill - " + cycle.getName(), emailBody);
+                }
+            }
         }
 
         cycle.setStatus("FINALIZED");

@@ -23,15 +23,18 @@ public class AlertEngineService {
     private final WaterMeterRepository meterRepository;
     private final WaterUsageLogRepository usageLogRepository;
     private final AlertRepository alertRepository;
+    private final EmailService emailService;
 
     private static final BigDecimal THRESHOLD_KL = new BigDecimal("30.00"); // Example static threshold
 
     public AlertEngineService(HouseholdRepository householdRepository, WaterMeterRepository meterRepository,
-                              WaterUsageLogRepository usageLogRepository, AlertRepository alertRepository) {
+                              WaterUsageLogRepository usageLogRepository, AlertRepository alertRepository,
+                              EmailService emailService) {
         this.householdRepository = householdRepository;
         this.meterRepository = meterRepository;
         this.usageLogRepository = usageLogRepository;
         this.alertRepository = alertRepository;
+        this.emailService = emailService;
     }
 
     // Runs every day at 2 AM
@@ -92,7 +95,11 @@ public class AlertEngineService {
     private void createAlert(Household household, String type, String message) {
         Alert alert = new Alert(household, household.getApartment(), type, message);
         alertRepository.save(alert);
-        // Here we would also trigger Email / Push Notifications
+        
+        // Trigger Email Notification to Apartment Admin
+        String adminEmail = household.getApartment().getCreatedBy().getEmail();
+        emailService.sendEmail(adminEmail, "Water Alert: " + type, message + "\nPlease take action to review the household's consumption.");
+        
         System.out.println("ALERT TRIGGERED: [" + type + "] " + message);
     }
 }

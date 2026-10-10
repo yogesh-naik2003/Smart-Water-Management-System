@@ -39,6 +39,10 @@ class BillingServiceTest {
     private BulkWaterPurchaseRepository bulkWaterPurchaseRepository;
     @Mock
     private ApartmentRepository apartmentRepository;
+    @Mock
+    private ResidentRepository residentRepository;
+    @Mock
+    private EmailService emailService;
 
     @InjectMocks
     private BillingService billingService;

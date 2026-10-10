@@ -37,6 +37,8 @@ class AlertEngineServiceTest {
     private WaterUsageLogRepository usageLogRepository;
     @Mock
     private AlertRepository alertRepository;
+    @Mock
+    private EmailService emailService;
 
     @InjectMocks
     private AlertEngineService alertEngineService;
@@ -49,6 +51,9 @@ class AlertEngineServiceTest {
     @Test
     void testAnomalyDetection_HighUsageThreshold() {
         Apartment apartment = new Apartment("Apt1", "Addr1", null);
+        com.watermanagement.user.User admin = mock(com.watermanagement.user.User.class);
+        when(admin.getEmail()).thenReturn("admin@test.com");
+        ReflectionTestUtils.setField(apartment, "createdBy", admin);
         Household household = new Household(apartment, "101");
         ReflectionTestUtils.setField(household, "id", 1L);
 
@@ -79,6 +84,9 @@ class AlertEngineServiceTest {
     @Test
     void testAnomalyDetection_PotentialLeak() {
         Apartment apartment = new Apartment("Apt1", "Addr1", null);
+        com.watermanagement.user.User admin = mock(com.watermanagement.user.User.class);
+        when(admin.getEmail()).thenReturn("admin@test.com");
+        ReflectionTestUtils.setField(apartment, "createdBy", admin);
         Household household = new Household(apartment, "102");
         ReflectionTestUtils.setField(household, "id", 2L);
 
