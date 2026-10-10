@@ -3,6 +3,8 @@ package com.watermanagement.controller;
 import com.watermanagement.dto.BillingCycleRequest;
 import com.watermanagement.dto.BulkWaterPurchaseRequest;
 import com.watermanagement.dto.InvoiceResponse;
+import com.watermanagement.dto.TariffPlanRequest;
+import com.watermanagement.dto.TariffPlanResponse;
 import com.watermanagement.entity.BillingCycle;
 import com.watermanagement.entity.BulkWaterPurchase;
 import com.watermanagement.service.BillingService;
@@ -29,6 +31,12 @@ public class BillingController {
         this.invoicePdfService = invoicePdfService;
     }
 
+    @PostMapping("/tariff-plans")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TariffPlanResponse createTariffPlan(@PathVariable Long apartmentId, @Valid @RequestBody TariffPlanRequest request) {
+        return billingService.createTariffPlan(apartmentId, request);
+    }
+
     @PostMapping("/billing-cycles")
     @ResponseStatus(HttpStatus.CREATED)
     public BillingCycle openBillingCycle(@PathVariable Long apartmentId, @Valid @RequestBody BillingCycleRequest request) {
@@ -43,7 +51,7 @@ public class BillingController {
 
     @PostMapping("/billing-cycles/{cycleId}/finalize")
     public List<InvoiceResponse> finalizeBillingCycle(@PathVariable Long apartmentId, @PathVariable Long cycleId) {
-        return billingService.finalizeBillingCycle(cycleId);
+        return billingService.finalizeBillingCycle(apartmentId, cycleId);
     }
 
     @GetMapping("/invoices/{invoiceId}/pdf")

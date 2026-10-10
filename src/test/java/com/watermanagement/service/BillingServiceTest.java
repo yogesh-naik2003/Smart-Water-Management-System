@@ -3,6 +3,8 @@ package com.watermanagement.service;
 import com.watermanagement.dto.BillingCycleRequest;
 import com.watermanagement.dto.BulkWaterPurchaseRequest;
 import com.watermanagement.dto.InvoiceResponse;
+import com.watermanagement.dto.TariffPlanRequest;
+import com.watermanagement.dto.TariffPlanResponse;
 import com.watermanagement.entity.*;
 import com.watermanagement.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +55,29 @@ class BillingServiceTest {
     }
 
     @Test
+    void testCreateTariffPlan() {
+        Apartment apartment = new Apartment("Apt1", "Addr1", null);
+        ReflectionTestUtils.setField(apartment, "id", 1L);
+        when(apartmentRepository.findById(1L)).thenReturn(Optional.of(apartment));
+        when(tariffPlanRepository.save(any(TariffPlan.class))).thenAnswer(i -> {
+            TariffPlan tp = i.getArgument(0);
+            ReflectionTestUtils.setField(tp, "id", 5L);
+            return tp;
+        });
+
+        TariffPlanRequest request = new TariffPlanRequest("Standard Plan", new BigDecimal("1.50"), new BigDecimal("15.00"), new BigDecimal("3.00"));
+        TariffPlanResponse response = billingService.createTariffPlan(1L, request);
+
+        assertNotNull(response);
+        assertEquals(5L, response.id());
+        assertEquals(1L, response.apartmentId());
+        assertEquals("Standard Plan", response.name());
+        assertEquals(new BigDecimal("1.50"), response.ratePerKl());
+        assertEquals(new BigDecimal("15.00"), response.tier1LimitKl());
+        assertEquals(new BigDecimal("3.00"), response.tier2RatePerKl());
+    }
+
+    @Test
     void testOpenBillingCycle() {
         Apartment apartment = new Apartment("Apt1", "Addr1", null);
         ReflectionTestUtils.setField(apartment, "id", 1L);
@@ -94,7 +119,9 @@ class BillingServiceTest {
 
         when(billingCycleRepository.findById(10L)).thenReturn(Optional.of(cycle));
 
-        TariffPlan tariff = new TariffPlan(apartment, "Plan 1", new BigDecimal("1.0")); tariff.setTier1LimitKl(new BigDecimal("10")); tariff.setTier2RatePerKl(new BigDecimal("2.0"));;
+        TariffPlan tariff = new TariffPlan(apartment, "Plan 1", new BigDecimal("1.0"));
+        tariff.setTier1LimitKl(new BigDecimal("10"));
+        tariff.setTier2RatePerKl(new BigDecimal("2.0"));
         when(tariffPlanRepository.findFirstByApartmentIdOrderByIdDesc(1L)).thenReturn(Optional.of(tariff));
 
         Household h1 = new Household(apartment, "101");

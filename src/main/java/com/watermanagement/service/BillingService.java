@@ -3,6 +3,8 @@ package com.watermanagement.service;
 import com.watermanagement.dto.BillingCycleRequest;
 import com.watermanagement.dto.BulkWaterPurchaseRequest;
 import com.watermanagement.dto.InvoiceResponse;
+import com.watermanagement.dto.TariffPlanRequest;
+import com.watermanagement.dto.TariffPlanResponse;
 import com.watermanagement.entity.*;
 import com.watermanagement.repository.*;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,30 @@ public class BillingService {
     }
 
     @Transactional
+    public TariffPlanResponse createTariffPlan(Long apartmentId, TariffPlanRequest request) {
+        Apartment apartment = apartmentRepository.findById(apartmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Apartment not found"));
+
+        TariffPlan tariff = new TariffPlan(apartment, request.name(), request.ratePerKl());
+        if (request.tier1LimitKl() != null) {
+            tariff.setTier1LimitKl(request.tier1LimitKl());
+        }
+        if (request.tier2RatePerKl() != null) {
+            tariff.setTier2RatePerKl(request.tier2RatePerKl());
+        }
+        tariff = tariffPlanRepository.save(tariff);
+
+        return new TariffPlanResponse(
+                tariff.getId(),
+                apartment.getId(),
+                tariff.getName(),
+                tariff.getRatePerKl(),
+                tariff.getTier1LimitKl(),
+                tariff.getTier2RatePerKl()
+        );
+    }
+
+    @Transactional
     public BillingCycle openBillingCycle(Long apartmentId, BillingCycleRequest request) {
         Apartment apartment = apartmentRepository.findById(apartmentId)
                 .orElseThrow(() -> new IllegalArgumentException("Apartment not found"));
@@ -68,6 +94,11 @@ public class BillingService {
 
     @Transactional
     public List<InvoiceResponse> finalizeBillingCycle(Long cycleId) {
+        return finalizeBillingCycle(null, cycleId);
+    }
+
+    @Transactional
+    public List<InvoiceResponse> finalizeBillingCycle(Long apartmentId, Long cycleId) {
         BillingCycle cycle = billingCycleRepository.findById(cycleId)
                 .orElseThrow(() -> new IllegalArgumentException("Billing Cycle not found"));
 
@@ -78,6 +109,10 @@ public class BillingService {
         Apartment apartment = cycle.getApartment();
         if (apartment == null) {
             throw new IllegalStateException("Billing Cycle has no associated apartment");
+        }
+
+        if (apartmentId != null && !apartment.getId().equals(apartmentId)) {
+            throw new IllegalArgumentException("Billing Cycle does not belong to the specified apartment");
         }
 
         TariffPlan tariff = tariffPlanRepository.findFirstByApartmentIdOrderByIdDesc(apartment.getId())
