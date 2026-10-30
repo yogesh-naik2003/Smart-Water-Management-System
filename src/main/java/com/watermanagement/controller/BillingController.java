@@ -49,6 +49,11 @@ public class BillingController {
         return billingService.recordBulkPurchase(apartmentId, request);
     }
 
+    @GetMapping("/bulk-purchases")
+    public List<BulkWaterPurchase> getBulkPurchases(@PathVariable Long apartmentId) {
+        return billingService.getBulkPurchases(apartmentId);
+    }
+
     @PostMapping("/billing-cycles/{cycleId}/finalize")
     public List<InvoiceResponse> finalizeBillingCycle(@PathVariable Long apartmentId, @PathVariable Long cycleId) {
         return billingService.finalizeBillingCycle(apartmentId, cycleId);

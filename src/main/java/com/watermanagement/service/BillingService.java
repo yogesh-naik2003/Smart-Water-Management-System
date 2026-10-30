@@ -93,6 +93,13 @@ public class BillingService {
         return bulkWaterPurchaseRepository.save(purchase);
     }
 
+    public List<BulkWaterPurchase> getBulkPurchases(Long apartmentId) {
+        if (apartmentId != null) {
+            return bulkWaterPurchaseRepository.findByApartmentId(apartmentId);
+        }
+        return bulkWaterPurchaseRepository.findAll();
+    }
+
     @Transactional
     public List<InvoiceResponse> finalizeBillingCycle(Long cycleId) {
         return finalizeBillingCycle(null, cycleId);
@@ -174,13 +181,17 @@ public class BillingService {
             Invoice savedInvoice = invoiceRepository.save(invoice);
             generatedInvoices.add(savedInvoice);
 
-            // Notify residents
+            // Notify residents via transactional email
             List<Resident> residents = residentRepository.findByHouseholdId(household.getId());
             for (Resident resident : residents) {
                 if (resident.getUser() != null) {
-                    String emailBody = String.format("Dear %s,\nYour water bill for %s is ready.\nAmount Due: $%s\nMetered Consumption: %s KL",
-                            resident.getFullName(), cycle.getName(), totalAmount, totalConsumption);
-                    emailService.sendEmail(resident.getUser().getEmail(), "New Water Bill - " + cycle.getName(), emailBody);
+                    emailService.sendMonthlyBillNotification(
+                            resident.getUser().getEmail(),
+                            resident.getFullName(),
+                            cycle.getName(),
+                            totalAmount,
+                            totalConsumption
+                    );
                 }
             }
         }

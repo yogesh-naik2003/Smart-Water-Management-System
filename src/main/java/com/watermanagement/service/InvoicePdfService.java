@@ -7,6 +7,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,6 +23,7 @@ public class InvoicePdfService {
         this.invoiceRepository = invoiceRepository;
     }
 
+    @Transactional(readOnly = true)
     public byte[] generateInvoicePdf(Long invoiceId) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
@@ -43,13 +45,13 @@ public class InvoicePdfService {
                 contentStream.newLineAtOffset(50, 700);
                 contentStream.showText("Invoice ID: " + invoice.getId());
                 contentStream.newLineAtOffset(0, -20);
-                contentStream.showText("Billing Cycle: " + invoice.getBillingCycle().getName());
+                contentStream.showText("Billing Cycle: " + (invoice.getBillingCycle() != null ? invoice.getBillingCycle().getName() : "N/A"));
                 contentStream.newLineAtOffset(0, -20);
-                contentStream.showText("Apartment: " + invoice.getHousehold().getApartment().getName());
+                contentStream.showText("Apartment: " + (invoice.getHousehold() != null && invoice.getHousehold().getApartment() != null ? invoice.getHousehold().getApartment().getName() : "N/A"));
                 contentStream.newLineAtOffset(0, -20);
-                contentStream.showText("Household: " + invoice.getHousehold().getHouseNumber());
+                contentStream.showText("Household: " + (invoice.getHousehold() != null ? invoice.getHousehold().getHouseNumber() : "N/A"));
                 contentStream.newLineAtOffset(0, -20);
-                contentStream.showText("Date Issued: " + invoice.getCreatedAt().toLocalDate().toString());
+                contentStream.showText("Date Issued: " + (invoice.getCreatedAt() != null ? invoice.getCreatedAt().toLocalDate().toString() : java.time.LocalDate.now().toString()));
                 contentStream.endText();
 
                 // Break down
