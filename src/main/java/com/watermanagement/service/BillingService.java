@@ -2,6 +2,7 @@ package com.watermanagement.service;
 
 import com.watermanagement.dto.BillingCycleRequest;
 import com.watermanagement.dto.BulkWaterPurchaseRequest;
+import com.watermanagement.dto.InvoiceDetailResponse;
 import com.watermanagement.dto.InvoiceResponse;
 import com.watermanagement.dto.TariffPlanRequest;
 import com.watermanagement.dto.TariffPlanResponse;
@@ -192,5 +193,62 @@ public class BillingService {
                 inv.getMeteredConsumptionKl(), inv.getBaseCharge(), inv.getSharedAreaCharge(),
                 inv.getAdjustments(), inv.getTotalAmount()
         )).collect(Collectors.toList());
+    }
+
+    public List<BillingCycle> getBillingCycles(Long apartmentId) {
+        if (apartmentId != null) {
+            return billingCycleRepository.findByApartmentId(apartmentId);
+        }
+        return billingCycleRepository.findAll();
+    }
+
+    public List<TariffPlanResponse> getTariffPlans(Long apartmentId) {
+        return tariffPlanRepository.findByApartmentId(apartmentId).stream()
+                .map(t -> new TariffPlanResponse(
+                        t.getId(),
+                        t.getApartment().getId(),
+                        t.getName(),
+                        t.getRatePerKl(),
+                        t.getTier1LimitKl(),
+                        t.getTier2RatePerKl()
+                ))
+                .collect(Collectors.toList());
+    }
+
+    public List<InvoiceDetailResponse> getAllInvoices() {
+        return invoiceRepository.findAll().stream()
+                .map(inv -> new InvoiceDetailResponse(
+                        inv.getId(),
+                        inv.getBillingCycle() != null ? inv.getBillingCycle().getName() : "Cycle " + inv.getId(),
+                        inv.getHousehold() != null ? inv.getHousehold().getHouseNumber() : "H-N/A",
+                        inv.getHousehold() != null && inv.getHousehold().getApartment() != null ? inv.getHousehold().getApartment().getId() : 1L,
+                        inv.getHousehold() != null && inv.getHousehold().getApartment() != null ? inv.getHousehold().getApartment().getName() : "Main Block",
+                        inv.getMeteredConsumptionKl(),
+                        inv.getBaseCharge(),
+                        inv.getSharedAreaCharge(),
+                        inv.getTotalAmount(),
+                        "Paid",
+                        inv.getCreatedAt()
+                ))
+                .collect(Collectors.toList());
+    }
+
+    public List<InvoiceDetailResponse> getInvoicesByApartment(Long apartmentId) {
+        return invoiceRepository.findAll().stream()
+                .filter(inv -> inv.getHousehold() != null && inv.getHousehold().getApartment() != null && inv.getHousehold().getApartment().getId().equals(apartmentId))
+                .map(inv -> new InvoiceDetailResponse(
+                        inv.getId(),
+                        inv.getBillingCycle() != null ? inv.getBillingCycle().getName() : "Cycle " + inv.getId(),
+                        inv.getHousehold() != null ? inv.getHousehold().getHouseNumber() : "H-N/A",
+                        inv.getHousehold().getApartment().getId(),
+                        inv.getHousehold().getApartment().getName(),
+                        inv.getMeteredConsumptionKl(),
+                        inv.getBaseCharge(),
+                        inv.getSharedAreaCharge(),
+                        inv.getTotalAmount(),
+                        "Paid",
+                        inv.getCreatedAt()
+                ))
+                .collect(Collectors.toList());
     }
 }

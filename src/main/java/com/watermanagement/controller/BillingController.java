@@ -54,6 +54,21 @@ public class BillingController {
         return billingService.finalizeBillingCycle(apartmentId, cycleId);
     }
 
+    @GetMapping("/billing-cycles")
+    public List<BillingCycle> getBillingCycles(@PathVariable Long apartmentId) {
+        return billingService.getBillingCycles(apartmentId);
+    }
+
+    @GetMapping("/tariff-plans")
+    public List<TariffPlanResponse> getTariffPlans(@PathVariable Long apartmentId) {
+        return billingService.getTariffPlans(apartmentId);
+    }
+
+    @GetMapping("/invoices")
+    public List<com.watermanagement.dto.InvoiceDetailResponse> getInvoices(@PathVariable Long apartmentId) {
+        return billingService.getInvoicesByApartment(apartmentId);
+    }
+
     @GetMapping("/invoices/{invoiceId}/pdf")
     public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long apartmentId, @PathVariable Long invoiceId) {
         byte[] pdfBytes = invoicePdfService.generateInvoicePdf(invoiceId);

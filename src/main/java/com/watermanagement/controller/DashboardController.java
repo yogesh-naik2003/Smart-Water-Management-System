@@ -2,21 +2,26 @@ package com.watermanagement.controller;
 
 import com.watermanagement.dto.*;
 import com.watermanagement.entity.Alert;
+import com.watermanagement.entity.Household;
+import com.watermanagement.entity.WaterUsageLog;
 import com.watermanagement.repository.AlertRepository;
 import com.watermanagement.repository.ApartmentRepository;
 import com.watermanagement.repository.HouseholdRepository;
 import com.watermanagement.repository.WaterUsageLogRepository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/dashboard")
+@Transactional(readOnly = true)
 public class DashboardController {
 
     private final ApartmentRepository apartmentRepository;
@@ -36,38 +41,83 @@ public class DashboardController {
     public DashboardData getDashboardData() {
         long totalApartments = apartmentRepository.count();
         long totalHouseholds = householdRepository.count();
-        long activeAlerts = alertRepository.count();
-        
-        // Mocking chart data based on UI mockup requirements since we might not have real historical data matching it
-        List<HouseholdConsumption> topConsumptions = List.of(
-            new HouseholdConsumption("H-101", new BigDecimal("18"), "#3b82f6"),
-            new HouseholdConsumption("H-204", new BigDecimal("32"), "#ef4444"),
-            new HouseholdConsumption("H-312", new BigDecimal("14"), "#10b981"),
-            new HouseholdConsumption("H-108", new BigDecimal("27"), "#f97316"),
-            new HouseholdConsumption("H-215", new BigDecimal("22"), "#8b5cf6"),
-            new HouseholdConsumption("H-320", new BigDecimal("9"), "#22c55e")
-        );
+        long activeAlerts = alertRepository.findAll().stream().filter(a -> !a.isResolved()).count();
 
-        List<AlertSummary> alerts = List.of(
-            new AlertSummary("H-204 \u2014 Block B", "Usage 32 kL \u2022 Threshold: 20 kL", "overuse", "red"),
-            new AlertSummary("H-108 \u2014 Block A", "Usage 27 kL \u2022 Alert triggered", "overuse", "red"),
-            new AlertSummary("Billing Cycle 04", "Finalization due in 2 days", "billing", "orange"),
-            new AlertSummary("Tanker WO-0042", "Delivery overdue by 1 day", "supply", "yellow")
-        );
+        List<WaterUsageLog> allLogs = usageLogRepository.findAll();
 
-        List<UsageLogSummary> recentLogs = List.of(
-            new UsageLogSummary("LOG-5841", "H-204", "Block B \u2014 Apt 204", LocalDate.of(2026, 4, 19), new BigDecimal("32480"), new BigDecimal("1240"), "Overuse", "red"),
-            new UsageLogSummary("LOG-5840", "H-101", "Block A \u2014 Apt 101", LocalDate.of(2026, 4, 19), new BigDecimal("14200"), new BigDecimal("820"), "Normal", "green"),
-            new UsageLogSummary("LOG-5839", "H-312", "Block C \u2014 Apt 312", LocalDate.of(2026, 4, 19), new BigDecimal("9800"), new BigDecimal("480"), "Normal", "green"),
-            new UsageLogSummary("LOG-5838", "H-108", "Block A \u2014 Apt 108", LocalDate.of(2026, 4, 19), new BigDecimal("27100"), new BigDecimal("1100"), "Overuse", "red"),
-            new UsageLogSummary("LOG-5837", "H-215", "Block B \u2014 Apt 215", LocalDate.of(2026, 4, 19), new BigDecimal("18400"), new BigDecimal("740"), "Normal", "green")
-        );
+        BigDecimal avgDailyUsage = BigDecimal.ZERO;
+        if (!allLogs.isEmpty()) {
+            BigDecimal totalConsumption = allLogs.stream()
+                    .map(WaterUsageLog::getMeterReadingKl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            avgDailyUsage = totalConsumption.divide(BigDecimal.valueOf(allLogs.size()), 2, RoundingMode.HALF_UP);
+        }
+
+        // Real Top Household Consumptions
+        Map<Household, BigDecimal> householdTotals = allLogs.stream()
+                .filter(l -> l.getMeter() != null && l.getMeter().getHousehold() != null)
+                .collect(Collectors.groupingBy(
+                        l -> l.getMeter().getHousehold(),
+                        Collectors.reducing(BigDecimal.ZERO, WaterUsageLog::getMeterReadingKl, BigDecimal::add)
+                ));
+
+        String[] colors = {"#3b82f6", "#ef4444", "#10b981", "#f97316", "#8b5cf6", "#22c55e"};
+        int[] colorIdx = {0};
+        List<HouseholdConsumption> topConsumptions = householdTotals.entrySet().stream()
+                .sorted((e1, e2) -> e2.getValue().compareTo(e1.getValue()))
+                .limit(6)
+                .map(e -> new HouseholdConsumption(
+                        e.getKey().getHouseNumber(),
+                        e.getValue(),
+                        colors[(colorIdx[0]++) % colors.length]
+                ))
+                .collect(Collectors.toList());
+
+        // Real Alerts from Database
+        List<AlertSummary> alerts = alertRepository.findAll().stream()
+                .sorted((a, b) -> b.getId().compareTo(a.getId()))
+                .limit(4)
+                .map(a -> {
+                    String type = a.getAlertType() != null ? a.getAlertType().toLowerCase() : "alert";
+                    String tagColor = type.contains("overuse") || type.contains("leak") ? "red" : "orange";
+                    String title = (a.getHousehold() != null ? a.getHousehold().getHouseNumber() : "") +
+                            (a.getApartment() != null ? " \u2014 " + a.getApartment().getName() : "");
+                    if (title.isBlank()) {
+                        title = a.getAlertType() + " Alert";
+                    }
+                    return new AlertSummary(title, a.getMessage(), type, tagColor);
+                })
+                .collect(Collectors.toList());
+
+        // Real Recent Usage Logs
+        List<UsageLogSummary> recentLogs = allLogs.stream()
+                .sorted((a, b) -> b.getId().compareTo(a.getId()))
+                .limit(5)
+                .map(log -> {
+                    String household = log.getMeter() != null && log.getMeter().getHousehold() != null
+                            ? log.getMeter().getHousehold().getHouseNumber() : "N/A";
+                    String apartment = log.getMeter() != null && log.getMeter().getHousehold() != null
+                            && log.getMeter().getHousehold().getApartment() != null
+                            ? log.getMeter().getHousehold().getApartment().getName() : "N/A";
+                    boolean isOveruse = log.getMeterReadingKl().compareTo(new BigDecimal("25")) > 0;
+                    return new UsageLogSummary(
+                            "LOG-" + log.getId(),
+                            household,
+                            apartment,
+                            log.getReadingDate(),
+                            log.getMeterReadingKl(),
+                            log.getMeterReadingKl(),
+                            isOveruse ? "Overuse" : "Normal",
+                            isOveruse ? "red" : "green"
+                    );
+                })
+                .collect(Collectors.toList());
 
         return new DashboardData(
-                totalApartments > 0 ? totalApartments : 12, // fallback to mockup data
-                totalHouseholds > 0 ? totalHouseholds : 148,
-                activeAlerts > 0 ? activeAlerts : 8,
-                new BigDecimal("4240"),
+                totalApartments,
+                totalHouseholds,
+                activeAlerts,
+                avgDailyUsage,
                 topConsumptions,
                 alerts,
                 recentLogs

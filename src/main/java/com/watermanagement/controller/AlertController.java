@@ -25,4 +25,18 @@ public class AlertController {
             .map(a -> new AlertResponse(a.getId(), a.getAlertType(), a.getMessage(), a.isResolved(), a.getCreatedAt()))
             .collect(Collectors.toList());
     }
+
+    @org.springframework.web.bind.annotation.PatchMapping("/{id}/resolve")
+    public AlertResponse resolveAlert(@org.springframework.web.bind.annotation.PathVariable Long id) {
+        com.watermanagement.entity.Alert alert = alertRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Alert not found"));
+        alert.setResolved(true);
+        alert = alertRepository.save(alert);
+        return new AlertResponse(alert.getId(), alert.getAlertType(), alert.getMessage(), alert.isResolved(), alert.getCreatedAt());
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/resolve")
+    public AlertResponse resolveAlertPut(@org.springframework.web.bind.annotation.PathVariable Long id) {
+        return resolveAlert(id);
+    }
 }

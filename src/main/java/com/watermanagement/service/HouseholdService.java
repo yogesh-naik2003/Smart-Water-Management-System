@@ -19,12 +19,14 @@ public class HouseholdService {
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
     private final UserRepository userRepository;
+    private final com.watermanagement.repository.WaterMeterRepository meterRepository;
 
-    public HouseholdService(HouseholdRepository householdRepository, ApartmentRepository apartmentRepository, ResidentRepository residentRepository, UserRepository userRepository) {
+    public HouseholdService(HouseholdRepository householdRepository, ApartmentRepository apartmentRepository, ResidentRepository residentRepository, UserRepository userRepository, com.watermanagement.repository.WaterMeterRepository meterRepository) {
         this.householdRepository = householdRepository;
         this.apartmentRepository = apartmentRepository;
         this.residentRepository = residentRepository;
         this.userRepository = userRepository;
+        this.meterRepository = meterRepository;
     }
 
     @Transactional
@@ -34,6 +36,19 @@ public class HouseholdService {
 
         Household household = new Household(apartment, request.houseNumber());
         household = householdRepository.save(household);
+
+        String defaultMeterNum = "MTR-" + apartment.getId() + "-" + request.houseNumber().replaceAll("\\s+", "");
+        if (meterRepository.findByMeterNumber(defaultMeterNum).isEmpty()) {
+            com.watermanagement.entity.WaterMeter meter = new com.watermanagement.entity.WaterMeter(
+                    household,
+                    defaultMeterNum,
+                    "SMART_DIGITAL",
+                    "KL",
+                    java.time.LocalDate.now(),
+                    true
+            );
+            meterRepository.save(meter);
+        }
 
         return new HouseholdResponse(household.getId(), apartment.getId(), household.getHouseNumber());
     }

@@ -33,6 +33,11 @@ public class UsageLogController {
         return usageLogService.getUsageHistory(meterId);
     }
 
+    @GetMapping("/usage-logs")
+    public List<com.watermanagement.dto.WaterUsageLogDetailResponse> getAllUsageLogs() {
+        return usageLogService.getAllUsageLogs();
+    }
+
     @PostMapping("/usage-logs/upload")
     public Map<String, Object> uploadCsv(@RequestParam("file") MultipartFile file, Authentication authentication) {
         return usageLogService.uploadCsv(file, authentication.getName());

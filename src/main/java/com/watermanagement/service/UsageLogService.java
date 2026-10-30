@@ -1,5 +1,6 @@
 package com.watermanagement.service;
 
+import com.watermanagement.dto.WaterUsageLogDetailResponse;
 import com.watermanagement.dto.WaterUsageLogRequest;
 import com.watermanagement.dto.WaterUsageLogResponse;
 import com.watermanagement.entity.WaterMeter;
@@ -53,6 +54,31 @@ public class UsageLogService {
     public List<WaterUsageLogResponse> getUsageHistory(Long meterId) {
         return usageLogRepository.findByMeterId(meterId).stream()
                 .map(log -> new WaterUsageLogResponse(log.getId(), log.getMeter().getId(), log.getReadingDate(), log.getMeterReadingKl(), "RECORDED"))
+                .collect(Collectors.toList());
+    }
+
+    public List<WaterUsageLogDetailResponse> getAllUsageLogs() {
+        return usageLogRepository.findAll().stream()
+                .sorted((a, b) -> b.getReadingDate().compareTo(a.getReadingDate()))
+                .map(log -> {
+                    String household = log.getMeter() != null && log.getMeter().getHousehold() != null
+                            ? log.getMeter().getHousehold().getHouseNumber() : "N/A";
+                    String apartment = log.getMeter() != null && log.getMeter().getHousehold() != null
+                            && log.getMeter().getHousehold().getApartment() != null
+                            ? log.getMeter().getHousehold().getApartment().getName() : "N/A";
+                    String meterNum = log.getMeter() != null ? log.getMeter().getMeterNumber() : "MTR-" + log.getMeter().getId();
+                    boolean isOveruse = log.getMeterReadingKl().compareTo(new BigDecimal("25")) > 0;
+                    return new WaterUsageLogDetailResponse(
+                            log.getId(),
+                            log.getReadingDate(),
+                            household,
+                            apartment,
+                            meterNum,
+                            log.getMeterReadingKl(),
+                            isOveruse ? "Overuse" : "Normal",
+                            isOveruse ? "red" : "green"
+                    );
+                })
                 .collect(Collectors.toList());
     }
 

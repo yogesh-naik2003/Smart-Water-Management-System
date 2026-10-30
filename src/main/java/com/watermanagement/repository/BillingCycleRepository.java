@@ -12,4 +12,5 @@ import java.util.Optional;
 public interface BillingCycleRepository extends JpaRepository<BillingCycle, Long> {
     Optional<BillingCycle> findByName(String name);
     List<BillingCycle> findByStartDateLessThanEqualAndEndDateGreaterThanEqual(LocalDate date1, LocalDate date2);
+    List<BillingCycle> findByApartmentId(Long apartmentId);
 }
