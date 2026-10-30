@@ -10,6 +10,7 @@ import com.watermanagement.entity.Resident;
 import com.watermanagement.repository.ApartmentRepository;
 import com.watermanagement.repository.HouseholdRepository;
 import com.watermanagement.repository.ResidentRepository;
+import com.watermanagement.repository.WaterMeterRepository;
 import com.watermanagement.user.User;
 import com.watermanagement.user.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -17,11 +18,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,17 +42,23 @@ class HouseholdServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private WaterMeterRepository meterRepository;
+
     @InjectMocks
     private HouseholdService householdService;
 
     @Test
     void createHousehold_Success() {
         Apartment apartment = new Apartment("Sunrise", "123 Main St", null);
+        ReflectionTestUtils.setField(apartment, "id", 1L);
         HouseholdRequest request = new HouseholdRequest("A101");
         Household savedHousehold = new Household(apartment, "A101");
+        ReflectionTestUtils.setField(savedHousehold, "id", 1L);
 
         when(apartmentRepository.findById(1L)).thenReturn(Optional.of(apartment));
         when(householdRepository.save(any(Household.class))).thenReturn(savedHousehold);
+        when(meterRepository.findByMeterNumber(anyString())).thenReturn(Optional.empty());
 
         HouseholdResponse response = householdService.createHousehold(1L, request);
 
