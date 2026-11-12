@@ -6,7 +6,8 @@ import {
   Droplet, LayoutDashboard, FileText, Home, RefreshCw, Bell, 
   FileBox, BarChart2, Settings, Loader2, LogOut, Download, Plus, CheckCircle, Sparkles,
   LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Key,
-  TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck, UserCheck
+  TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck,
+  Radio, Wrench
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
@@ -30,25 +31,32 @@ const pageVariants: any = {
 
 const Sidebar = () => {
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const currentTab = searchParams.get('tab') || '';
+  
   const isActive = (path: string) => location.pathname === path ? "nav-item active" : "nav-item";
-  const userRole = localStorage.getItem('userRole') || 'RESIDENT';
-  const userName = localStorage.getItem('userName') || localStorage.getItem('userEmail') || 'Resident';
+  const isResidentTabActive = (tab: string) => 
+    (location.pathname === '/resident-dashboard' && currentTab === tab) ? "nav-item active" : "nav-item";
+
+  const userRole = (localStorage.getItem('userRole') || 'RESIDENT').toUpperCase();
+  const isAdmin = userRole === 'ADMIN';
+  const userName = localStorage.getItem('userName') || localStorage.getItem('userEmail') || (isAdmin ? 'Admin' : 'Resident');
 
   return (
     <div className="sidebar">
       <div className="brand">
-        <div style={{ backgroundColor: 'var(--primary)', color: 'white', padding: '0.25rem', borderRadius: '0.25rem', display: 'flex' }}>
+        <div style={{ backgroundColor: isAdmin ? 'var(--primary)' : '#059669', color: 'white', padding: '0.25rem', borderRadius: '0.25rem', display: 'flex' }}>
           <Droplet size={20} fill="white" />
         </div>
-        AquaTrack Pro
+        {isAdmin ? 'AquaTrack Pro' : 'AquaTrack Resident'}
       </div>
 
       <div style={{ padding: '0.75rem 1rem', margin: '0 1rem 0.5rem', background: 'rgba(255,255,255,0.7)', borderRadius: '0.75rem', border: '1px solid var(--border)' }}>
         <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>Active Session</div>
         <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-          <span style={{ fontSize: '0.68rem', padding: '2px 6px', background: userRole === 'ADMIN' ? '#eff6ff' : '#ecfdf5', color: userRole === 'ADMIN' ? '#2563eb' : '#059669', borderRadius: '4px', fontWeight: 700 }}>
-            {userRole}
+          <span style={{ fontSize: '0.68rem', padding: '2px 6px', background: isAdmin ? '#eff6ff' : '#ecfdf5', color: isAdmin ? '#2563eb' : '#059669', borderRadius: '4px', fontWeight: 700 }}>
+            {isAdmin ? 'SOCIETY ADMIN' : 'RESIDENT (Unit A-101)'}
           </span>
         </div>
       </div>
@@ -57,35 +65,61 @@ const Sidebar = () => {
         <Link to="/home" className={isActive("/home")}>
           <Sparkles size={18} /> Home Showcase
         </Link>
-        <Link to="/dashboard" className={isActive("/") || isActive("/dashboard")}>
-          <LayoutDashboard size={18} /> Overview
-        </Link>
-        <Link to="/usage-logs" className={isActive("/usage-logs")}>
-          <FileText size={18} /> Usage Logs
-        </Link>
-        <Link to="/households" className={isActive("/households")}>
-          <Home size={18} /> Households
-        </Link>
-        <Link to="/billing" className={isActive("/billing")}>
-          <RefreshCw size={18} /> Billing Engine
-        </Link>
-        <Link to="/alerts" className={isActive("/alerts")}>
-          <Bell size={18} /> Alert Centre
-        </Link>
-        <Link to="/invoices" className={isActive("/invoices")}>
-          <FileBox size={18} /> Invoices
-        </Link>
-        <Link to="/reports" className={isActive("/reports")}>
-          <BarChart2 size={18} /> Reports
-        </Link>
-        <Link to="/resident-dashboard" className={isActive("/resident-dashboard")}>
-          <UserCheck size={18} /> Resident Portal
-        </Link>
-        <Link to="/admin-panel" className={isActive("/admin-panel")}>
-          <Sliders size={18} /> Admin Panel
-        </Link>
-        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: '1rem' }}>
-          <Settings size={18} /> Settings
+
+        {isAdmin ? (
+          <>
+            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', padding: '0.6rem 1rem 0.2rem', letterSpacing: '0.04em' }}>Society Management</div>
+            <Link to="/dashboard" className={(isActive("/") || isActive("/dashboard")) ? "nav-item active" : "nav-item"}>
+              <LayoutDashboard size={18} /> Society Overview
+            </Link>
+            <Link to="/admin-panel" className={isActive("/admin-panel")}>
+              <Sliders size={18} /> Admin Control Panel
+            </Link>
+            <Link to="/households" className={isActive("/households")}>
+              <Home size={18} /> Households Directory
+            </Link>
+            <Link to="/usage-logs" className={isActive("/usage-logs")}>
+              <FileText size={18} /> Meter Usage Logs
+            </Link>
+            <Link to="/billing" className={isActive("/billing")}>
+              <RefreshCw size={18} /> Billing Engine
+            </Link>
+            <Link to="/invoices" className={isActive("/invoices")}>
+              <FileBox size={18} /> Society Invoices
+            </Link>
+            <Link to="/reports" className={isActive("/reports")}>
+              <BarChart2 size={18} /> Reports & Analytics
+            </Link>
+            <Link to="/alerts" className={isActive("/alerts")}>
+              <Bell size={18} /> Alert Centre
+            </Link>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', padding: '0.6rem 1rem 0.2rem', letterSpacing: '0.04em' }}>Resident Portal</div>
+            <Link to="/resident-dashboard" className={(isActive("/resident-dashboard") || isActive("/dashboard") || isActive("/")) && currentTab === '' ? "nav-item active" : "nav-item"}>
+              <LayoutDashboard size={18} /> My Dashboard
+            </Link>
+            <Link to="/resident-dashboard?tab=trends" className={isResidentTabActive("trends")}>
+              <TrendingUp size={18} /> Consumption Trends
+            </Link>
+            <Link to="/resident-dashboard?tab=benchmark" className={isResidentTabActive("benchmark")}>
+              <Award size={18} /> Peer Benchmarking
+            </Link>
+            <Link to="/resident-dashboard?tab=invoices" className={isResidentTabActive("invoices")}>
+              <FileBox size={18} /> My Bills & Invoices
+            </Link>
+            <Link to="/resident-dashboard?tab=tips" className={isResidentTabActive("tips")}>
+              <CheckCircle2 size={18} /> Water Saving Tips
+            </Link>
+            <Link to="/resident-dashboard?tab=alerts" className={isResidentTabActive("alerts")}>
+              <Bell size={18} /> Leak & Meter Status
+            </Link>
+          </>
+        )}
+
+        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: '0.5rem' }}>
+          <Settings size={18} /> Account Settings
         </Link>
         <button 
           className="nav-item logout" 
@@ -95,7 +129,7 @@ const Sidebar = () => {
             window.location.href = '/login';
           }}
         >
-          <LogOut size={18} /> Logout
+          <LogOut size={18} /> Sign Out
         </button>
       </div>
     </div>
@@ -104,16 +138,18 @@ const Sidebar = () => {
 
 const Topbar = () => {
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const currentTab = searchParams.get('tab') || '';
   const isActive = (path: string) => location.pathname === path ? "topbar-link active" : "topbar-link";
 
   const [initials, setInitials] = useState('AQ');
   const [userName, setUserName] = useState('');
-  const [userRole, setUserRole] = useState('');
+  const [userRole, setUserRole] = useState('RESIDENT');
   
   useEffect(() => {
     const email = localStorage.getItem('userEmail');
     const name = localStorage.getItem('userName');
-    const role = localStorage.getItem('userRole');
+    const role = (localStorage.getItem('userRole') || 'RESIDENT').toUpperCase();
     if (name) {
       setUserName(name);
       setInitials(name.charAt(0).toUpperCase());
@@ -121,28 +157,40 @@ const Topbar = () => {
       setUserName(email.split('@')[0]);
       setInitials(email.charAt(0).toUpperCase());
     }
-    if (role) setUserRole(role);
+    setUserRole(role);
   }, []);
+
+  const isAdmin = userRole === 'ADMIN';
 
   return (
     <div className="topbar">
       <div className="topbar-nav">
         <Link to="/home" className={isActive("/home")}>Showcase</Link>
-        <Link to="/dashboard" className={isActive("/") || isActive("/dashboard")}>Dashboard</Link>
-        <Link to="/usage-logs" className={isActive("/usage-logs")}>Usage Logs</Link>
-        <Link to="/households" className={isActive("/households")}>Households</Link>
-        <Link to="/billing" className={isActive("/billing")}>Billing</Link>
-        <Link to="/alerts" className={isActive("/alerts")}>Alerts</Link>
-        <Link to="/invoices" className={isActive("/invoices")}>Invoices</Link>
-        <Link to="/reports" className={isActive("/reports")}>Reports</Link>
-        <Link to="/resident-dashboard" className={isActive("/resident-dashboard")}>Resident Portal</Link>
-        <Link to="/admin-panel" className={isActive("/admin-panel")}>Admin Panel</Link>
+        {isAdmin ? (
+          <>
+            <Link to="/dashboard" className={(isActive("/") || isActive("/dashboard")) ? "topbar-link active" : "topbar-link"}>Overview</Link>
+            <Link to="/admin-panel" className={isActive("/admin-panel")}>Admin Panel</Link>
+            <Link to="/households" className={isActive("/households")}>Households</Link>
+            <Link to="/billing" className={isActive("/billing")}>Billing Engine</Link>
+            <Link to="/invoices" className={isActive("/invoices")}>Invoices</Link>
+            <Link to="/alerts" className={isActive("/alerts")}>Alerts</Link>
+          </>
+        ) : (
+          <>
+            <Link to="/resident-dashboard" className={location.pathname === '/resident-dashboard' && currentTab === '' ? "topbar-link active" : "topbar-link"}>My Dashboard</Link>
+            <Link to="/resident-dashboard?tab=trends" className={location.pathname === '/resident-dashboard' && currentTab === 'trends' ? "topbar-link active" : "topbar-link"}>Trends</Link>
+            <Link to="/resident-dashboard?tab=benchmark" className={location.pathname === '/resident-dashboard' && currentTab === 'benchmark' ? "topbar-link active" : "topbar-link"}>Comparison</Link>
+            <Link to="/resident-dashboard?tab=invoices" className={location.pathname === '/resident-dashboard' && currentTab === 'invoices' ? "topbar-link active" : "topbar-link"}>My Bills</Link>
+            <Link to="/resident-dashboard?tab=tips" className={location.pathname === '/resident-dashboard' && currentTab === 'tips' ? "topbar-link active" : "topbar-link"}>Saving Tips</Link>
+            <Link to="/resident-dashboard?tab=alerts" className={location.pathname === '/resident-dashboard' && currentTab === 'alerts' ? "topbar-link active" : "topbar-link"}>Leak Guard</Link>
+          </>
+        )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>{userName || 'Logged in'}</div>
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', background: userRole === 'ADMIN' ? '#dbeafe' : '#dcfce7', color: userRole === 'ADMIN' ? '#1e40af' : '#166534', borderRadius: '4px' }}>
-            {userRole || 'RESIDENT'}
+          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', background: isAdmin ? '#dbeafe' : '#dcfce7', color: isAdmin ? '#1e40af' : '#166534', borderRadius: '4px' }}>
+            {isAdmin ? 'SOCIETY ADMIN' : 'RESIDENT (Unit A-101)'}
           </span>
         </div>
         <div className="profile-avatar" title={`Logged in as ${userName || 'User'}`}>{initials}</div>
@@ -1342,11 +1390,21 @@ const SettingsModule = () => {
    8B. RESIDENT DASHBOARD & PEER BENCHMARKING (Milestone 3)
 ========================================================= */
 const ResidentDashboardModule = () => {
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const initialTab = searchParams.get('tab') || 'all';
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [reportSuccess, setReportSuccess] = useState(false);
   const [trendView, setTrendView] = useState<'daily' | 'monthly'>('daily');
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [tipsCompleted, setTipsCompleted] = useState<Record<number, boolean>>({ 1: true, 3: true });
+
+  useEffect(() => {
+    const tab = searchParams.get('tab') || 'all';
+    setActiveTab(tab);
+  }, [location.search]);
 
   const dailyTrendData = [
     { period: '17 Oct', usage: 0.42, benchmark: 0.55 },
@@ -1458,7 +1516,43 @@ const ResidentDashboardModule = () => {
         </div>
       </div>
 
+      {/* Resident Sub-Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '4px' }}>
+        {[
+          { id: 'all', label: 'All-in-One Overview', icon: LayoutDashboard },
+          { id: 'trends', label: 'Consumption Trends', icon: TrendingUp },
+          { id: 'benchmark', label: 'Peer Benchmarking', icon: Award },
+          { id: 'invoices', label: 'My Bills & Invoices', icon: FileBox },
+          { id: 'tips', label: 'Water-Saving Feed', icon: CheckCircle2 },
+          { id: 'alerts', label: 'Leak & Meter Diagnostics', icon: Bell },
+        ].map(t => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.45rem 0.85rem',
+              borderRadius: '8px',
+              border: activeTab === t.id ? '1px solid #059669' : '1px solid #e2e8f0',
+              background: activeTab === t.id ? '#ecfdf5' : '#ffffff',
+              color: activeTab === t.id ? '#065f46' : '#64748b',
+              fontWeight: activeTab === t.id ? 700 : 500,
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <t.icon size={14} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* 4 Top KPI Cards */}
+      {(activeTab === 'all' || activeTab === 'trends' || activeTab === 'benchmark' || activeTab === 'invoices') && (
       <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
         <div className="card">
           <div className="stat-header">
@@ -1510,10 +1604,13 @@ const ResidentDashboardModule = () => {
           <div className="stat-desc">Cycle closes in 4 days (31 Oct 2026)</div>
         </div>
       </div>
+      )}
 
       {/* Middle Row: Trend Line Graph + Peer Benchmarking View */}
-      <div className="middle-grid" style={{ marginBottom: '1.5rem' }}>
+      {(activeTab === 'all' || activeTab === 'trends' || activeTab === 'benchmark') && (
+      <div className="middle-grid" style={{ marginBottom: '1.5rem', gridTemplateColumns: (activeTab === 'trends' || activeTab === 'benchmark') ? '1fr' : undefined }}>
         {/* Recharts Line Graph for Daily/Monthly Consumption Trends */}
+        {(activeTab === 'all' || activeTab === 'trends') && (
         <div className="panel">
           <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -1554,8 +1651,10 @@ const ResidentDashboardModule = () => {
             <span>Your daily usage is <strong>14% lower</strong> than last week. Consistent pattern indicates zero undetected fixture leaks.</span>
           </div>
         </div>
+        )}
 
         {/* Peer Benchmarking & Comparison View */}
+        {(activeTab === 'all' || activeTab === 'benchmark') && (
         <div className="panel">
           <div className="panel-header">
             <div>
@@ -1592,11 +1691,15 @@ const ResidentDashboardModule = () => {
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* Bottom Row: Invoices History Table + Water Saving Tips Feed */}
-      <div className="middle-grid">
+      {(activeTab === 'all' || activeTab === 'invoices' || activeTab === 'tips') && (
+      <div className="middle-grid" style={{ gridTemplateColumns: (activeTab === 'invoices' || activeTab === 'tips') ? '1fr' : undefined }}>
         {/* Invoice History & Instant PDF Download */}
+        {(activeTab === 'all' || activeTab === 'invoices') && (
         <div className="panel">
           <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -1651,8 +1754,10 @@ const ResidentDashboardModule = () => {
             )}
           </div>
         </div>
+        )}
 
         {/* Water-Saving Tips Feed */}
+        {(activeTab === 'all' || activeTab === 'tips') && (
         <div className="panel">
           <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -1720,7 +1825,67 @@ const ResidentDashboardModule = () => {
             })}
           </div>
         </div>
+        )}
       </div>
+      )}
+
+      {/* Smart Meter Health & Leak Diagnostics */}
+      {(activeTab === 'all' || activeTab === 'alerts') && (
+      <div className="panel" style={{ marginTop: '1.5rem' }}>
+        <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 className="panel-title">Smart Meter Health &amp; Leak Diagnostics</h3>
+            <span className="panel-subtitle">Real-time IoT telemetry, continuous leak analysis &amp; threshold guards</span>
+          </div>
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#047857', background: '#ecfdf5', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <Radio size={13} /> Meter Online
+          </span>
+        </div>
+
+        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: '1rem', marginBottom: '1rem' }}>
+          <div style={{ padding: '0.85rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Meter Identifier</div>
+            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>#WM-A101-IoT</div>
+            <div style={{ fontSize: '0.72rem', color: '#059669', marginTop: '0.2rem' }}>Ultrasonic Flow Sensor &bull; Calibrated</div>
+          </div>
+
+          <div style={{ padding: '0.85rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
+            <div style={{ fontSize: '0.72rem', color: '#166534', textTransform: 'uppercase', fontWeight: 700 }}>Night Flow Leak Guard</div>
+            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#15803d', marginTop: '0.2rem' }}>Passed (0.0 L/hr)</div>
+            <div style={{ fontSize: '0.72rem', color: '#166534', marginTop: '0.2rem' }}>Zero flow detected 01:00 - 04:30 AM</div>
+          </div>
+
+          <div style={{ padding: '0.85rem', background: '#eff6ff', borderRadius: '8px', border: '1px solid #bfdbfe' }}>
+            <div style={{ fontSize: '0.72rem', color: '#1e40af', textTransform: 'uppercase', fontWeight: 700 }}>Overuse Warning Limit</div>
+            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#1d4ed8', marginTop: '0.2rem' }}>14.2 / 18.0 kL</div>
+            <div style={{ fontSize: '0.72rem', color: '#1e40af', marginTop: '0.2rem' }}>3.80 kL buffer remaining</div>
+          </div>
+
+          <div style={{ padding: '0.85rem', background: '#faf5ff', borderRadius: '8px', border: '1px solid #e9d5ff' }}>
+            <div style={{ fontSize: '0.72rem', color: '#6b21a8', textTransform: 'uppercase', fontWeight: 700 }}>Auto-Shutoff Guard</div>
+            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#7e22ce', marginTop: '0.2rem' }}>Armed &amp; Ready</div>
+            <div style={{ fontSize: '0.72rem', color: '#6b21a8', marginTop: '0.2rem' }}>Valve triggers if flow &gt; 35 L/min</div>
+          </div>
+        </div>
+
+        <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.88rem' }}>Suspect a Plumbing Leak or Dripping Tap?</div>
+            <div style={{ fontSize: '0.78rem', color: '#64748b' }}>Submit an instant leak audit request directly to the society plumbing supervisor.</div>
+          </div>
+          <button 
+            onClick={() => {
+              setReportSuccess(true);
+              setTimeout(() => setReportSuccess(false), 4000);
+            }}
+            className="btn-primary"
+            style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#059669', borderColor: '#059669' }}
+          >
+            <Wrench size={14} /> {reportSuccess ? 'Ticket Dispatched to Admin!' : 'Report Plumbing Anomaly'}
+          </button>
+        </div>
+      </div>
+      )}
     </motion.div>
   );
 };
@@ -2353,9 +2518,9 @@ const Auth = ({ initialMode = 'login' }: { initialMode?: 'login' | 'register' })
       localStorage.setItem('userRole', role || 'RESIDENT');
       if (response.data.id) localStorage.setItem('userId', String(response.data.id));
 
-      setSuccessMsg('Authentication successful! Launching AquaTrack Dashboard...');
+      setSuccessMsg(`Authentication successful! Launching ${role === 'ADMIN' ? 'Admin Overview' : 'Resident Portal'}...`);
       setTimeout(() => {
-        navigate('/dashboard');
+        navigate(role === 'ADMIN' ? '/dashboard' : '/resident-dashboard');
       }, 500);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid email or password. Please verify credentials.');
@@ -2401,7 +2566,7 @@ const Auth = ({ initialMode = 'login' }: { initialMode?: 'login' | 'register' })
           if (loginRes.data.id) localStorage.setItem('userId', String(loginRes.data.id));
 
           setTimeout(() => {
-            navigate('/dashboard');
+            navigate(role === 'ADMIN' ? '/dashboard' : '/resident-dashboard');
           }, 600);
         } catch (loginErr) {
           // If auto-login has any delay, switch to login tab with email ready
@@ -2593,6 +2758,41 @@ const Auth = ({ initialMode = 'login' }: { initialMode?: 'login' | 'register' })
 /* =========================================================
    10. MAIN APP & ROUTING
 ========================================================= */
+const AdminOnlyRoute = ({ children }: { children: React.ReactNode }) => {
+  const role = (localStorage.getItem('userRole') || 'RESIDENT').toUpperCase();
+  if (role !== 'ADMIN') {
+    return (
+      <div className="dashboard-scroll" style={{ padding: '2rem', textAlign: 'center' }}>
+        <div style={{ maxWidth: 520, margin: '3rem auto', background: '#ffffff', padding: '2.5rem', borderRadius: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05)' }}>
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem' }}>
+            <AlertCircle size={28} />
+          </div>
+          <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem', color: '#1e293b' }}>Administrator Portal Restricted</h3>
+          <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1.75rem', lineHeight: 1.6 }}>
+            You are currently signed in as a <strong>Resident Member</strong>. Society-wide administration, meter upload tools, and billing engines are restricted to Society Administrators.
+          </p>
+          <Link to="/resident-dashboard" className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', padding: '0.65rem 1.25rem' }}>
+            <LayoutDashboard size={18} /> Open My Resident Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  return <>{children}</>;
+};
+
+const SmartDashboard = () => {
+  const userRole = (localStorage.getItem('userRole') || 'RESIDENT').toUpperCase();
+  if (userRole === 'ADMIN') {
+    return (
+      <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
+        <Dashboard />
+      </motion.div>
+    );
+  }
+  return <ResidentDashboardModule />;
+};
+
 const AppLayout = () => {
   const location = useLocation();
   const token = localStorage.getItem('token');
@@ -2627,26 +2827,18 @@ const AppLayout = () => {
         <Topbar />
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
-            <Route path="/" element={
-              <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
-                <Dashboard />
-              </motion.div>
-            } />
-            <Route path="/dashboard" element={
-              <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
-                <Dashboard />
-              </motion.div>
-            } />
-            <Route path="/usage-logs" element={<UsageLogsModule />} />
-            <Route path="/households" element={<HouseholdsModule />} />
-            <Route path="/billing" element={<BillingModule />} />
+            <Route path="/" element={<SmartDashboard />} />
+            <Route path="/dashboard" element={<SmartDashboard />} />
+            <Route path="/usage-logs" element={<AdminOnlyRoute><UsageLogsModule /></AdminOnlyRoute>} />
+            <Route path="/households" element={<AdminOnlyRoute><HouseholdsModule /></AdminOnlyRoute>} />
+            <Route path="/billing" element={<AdminOnlyRoute><BillingModule /></AdminOnlyRoute>} />
             <Route path="/alerts" element={<AlertsModule />} />
             <Route path="/invoices" element={<InvoicesModule />} />
-            <Route path="/reports" element={<ReportsModule />} />
+            <Route path="/reports" element={<AdminOnlyRoute><ReportsModule /></AdminOnlyRoute>} />
             <Route path="/settings" element={<SettingsModule />} />
             <Route path="/resident-dashboard" element={<ResidentDashboardModule />} />
-            <Route path="/admin-panel" element={<AdminPanelModule />} />
-            <Route path="*" element={<Dashboard />} />
+            <Route path="/admin-panel" element={<AdminOnlyRoute><AdminPanelModule /></AdminOnlyRoute>} />
+            <Route path="*" element={<SmartDashboard />} />
           </Routes>
         </AnimatePresence>
       </div>
