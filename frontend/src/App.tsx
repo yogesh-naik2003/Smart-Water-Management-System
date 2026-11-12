@@ -2552,7 +2552,7 @@ const Auth = ({ initialMode = 'login' }: { initialMode?: 'login' | 'register' })
               <button 
                 type="button" 
                 className="demo-pill"
-                onClick={() => handleDemoSignIn('admin@aquatrack.com', 'admin')}
+                onClick={() => handleDemoSignIn('admin@aquatrack.com', 'Admin123!')}
               >
                 <Key size={14} color="#3b82f6" /> Admin Portal
               </button>
