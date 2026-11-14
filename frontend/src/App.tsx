@@ -41,7 +41,6 @@ const pageVariants: any = {
 };
 
 const Sidebar = () => {
-  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const currentTab = searchParams.get('tab') || '';
@@ -126,18 +125,7 @@ const Sidebar = () => {
           </>
         )}
 
-        <button
-          type="button"
-          className="nav-item theme-nav-toggle"
-          onClick={toggleTheme}
-          style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: 'auto' }}
-          title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-        >
-          {theme === 'dark' ? <Sun size={18} style={{ color: '#f59e0b' }} /> : <Moon size={18} style={{ color: '#6366f1' }} />}
-          <span>{theme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>
-        </button>
-
-        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: '0.25rem' }}>
+        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: 'auto' }}>
           <Settings size={18} /> Account Settings
         </Link>
         <button 
