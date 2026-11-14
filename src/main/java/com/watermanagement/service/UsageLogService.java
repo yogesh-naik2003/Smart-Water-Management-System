@@ -58,8 +58,7 @@ public class UsageLogService {
     }
 
     public List<WaterUsageLogDetailResponse> getAllUsageLogs() {
-        return usageLogRepository.findAll().stream()
-                .sorted((a, b) -> b.getReadingDate().compareTo(a.getReadingDate()))
+        return usageLogRepository.findAllWithDetails().stream()
                 .map(log -> {
                     String household = log.getMeter() != null && log.getMeter().getHousehold() != null
                             ? log.getMeter().getHousehold().getHouseNumber() : "N/A";

@@ -60,7 +60,7 @@ public class HouseholdService {
     }
 
     public java.util.List<HouseholdResponse> getAllHouseholds() {
-        return householdRepository.findAll().stream()
+        return householdRepository.findAllWithApartment().stream()
                 .map(h -> new HouseholdResponse(h.getId(), h.getApartment().getId(), h.getHouseNumber()))
                 .collect(java.util.stream.Collectors.toList());
     }

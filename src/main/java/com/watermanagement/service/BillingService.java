@@ -227,7 +227,7 @@ public class BillingService {
     }
 
     public List<InvoiceDetailResponse> getAllInvoices() {
-        return invoiceRepository.findAll().stream()
+        return invoiceRepository.findAllWithDetails().stream()
                 .map(inv -> new InvoiceDetailResponse(
                         inv.getId(),
                         inv.getBillingCycle() != null ? inv.getBillingCycle().getName() : "Cycle " + inv.getId(),
@@ -245,7 +245,7 @@ public class BillingService {
     }
 
     public List<InvoiceDetailResponse> getInvoicesByApartment(Long apartmentId) {
-        return invoiceRepository.findAll().stream()
+        return invoiceRepository.findAllWithDetails().stream()
                 .filter(inv -> inv.getHousehold() != null && inv.getHousehold().getApartment() != null && inv.getHousehold().getApartment().getId().equals(apartmentId))
                 .map(inv -> new InvoiceDetailResponse(
                         inv.getId(),

@@ -24,6 +24,58 @@ export const ThemeContext = React.createContext<{
 
 export const useTheme = () => React.useContext(ThemeContext);
 
+// =========================================================
+// HIGH-PERFORMANCE SWR CLIENT CACHE
+// Eliminates repetitive network latency on tab/section switching
+// =========================================================
+export const clientCache = new Map<string, { data: any; timestamp: number }>();
+const CACHE_TTL_MS = 60000; // 60 seconds
+
+export async function apiGetCached<T = any>(url: string, forceFresh = false): Promise<T> {
+  const now = Date.now();
+  const cached = clientCache.get(url);
+
+  if (!forceFresh && cached && (now - cached.timestamp < CACHE_TTL_MS)) {
+    return cached.data;
+  }
+
+  const res = await axios.get(url);
+  clientCache.set(url, { data: res.data, timestamp: now });
+  return res.data;
+}
+
+export function invalidateCache(prefix?: string) {
+  if (!prefix) {
+    clientCache.clear();
+  } else {
+    for (const key of Array.from(clientCache.keys())) {
+      if (key.startsWith(prefix)) {
+        clientCache.delete(key);
+      }
+    }
+  }
+}
+
+// Background prefetch core endpoints for instant section switches
+export function prefetchCoreData() {
+  const token = localStorage.getItem('token');
+  if (!token) return;
+  const role = (localStorage.getItem('userRole') || 'RESIDENT').toUpperCase();
+
+  if (role === 'ADMIN') {
+    apiGetCached('/api/dashboard').catch(() => {});
+    apiGetCached('/api/households').catch(() => {});
+    apiGetCached('/api/apartments').catch(() => {});
+    apiGetCached('/api/billing-cycles').catch(() => {});
+    apiGetCached('/api/invoices').catch(() => {});
+    apiGetCached('/api/alerts').catch(() => {});
+    apiGetCached('/api/usage-logs').catch(() => {});
+  } else {
+    apiGetCached('/api/invoices').catch(() => {});
+    apiGetCached('/api/alerts').catch(() => {});
+  }
+}
+
 // Automatically attach Bearer token to all requests
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
@@ -33,11 +85,11 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 
-// Page Transition Variants
+// Instant High-Performance Page Transitions
 const pageVariants: any = {
-  initial: { opacity: 0, y: 15 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
-  exit: { opacity: 0, y: -15, transition: { duration: 0.2, ease: "easeIn" } }
+  initial: { opacity: 0.96 },
+  animate: { opacity: 1, transition: { duration: 0.06, ease: "easeOut" } },
+  exit: { opacity: 1 }
 };
 
 const Sidebar = () => {
@@ -240,13 +292,14 @@ const CustomLabel = (props: any) => {
    1. DASHBOARD COMPONENT (Real Database Metrics)
 ========================================================= */
 const Dashboard = () => {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = clientCache.get('/api/dashboard');
+  const [data, setData] = useState<any>(cached ? cached.data : null);
+  const [loading, setLoading] = useState(!cached);
 
   useEffect(() => {
-    axios.get('/api/dashboard')
+    apiGetCached('/api/dashboard', false)
       .then(res => {
-        setData(res.data);
+        setData(res);
         setLoading(false);
       })
       .catch(err => {
@@ -429,14 +482,15 @@ const UsageLogsModule = () => {
   const [uploading, setUploading] = useState(false);
   const [report, setReport] = useState<any>(null);
   const [error, setError] = useState('');
-  const [logs, setLogs] = useState<any[]>([]);
-  const [loadingLogs, setLoadingLogs] = useState(true);
+  const cachedLogs = clientCache.get('/api/usage-logs')?.data;
+  const [logs, setLogs] = useState<any[]>(cachedLogs || []);
+  const [loadingLogs, setLoadingLogs] = useState(!cachedLogs);
 
-  const fetchLogs = () => {
-    setLoadingLogs(true);
-    axios.get('/api/usage-logs')
-      .then(res => {
-        setLogs(res.data);
+  const fetchLogs = (forceFresh = false) => {
+    if (!cachedLogs && !logs.length) setLoadingLogs(true);
+    apiGetCached('/api/usage-logs', forceFresh)
+      .then(data => {
+        setLogs(data);
         setLoadingLogs(false);
       })
       .catch(err => {
@@ -446,7 +500,7 @@ const UsageLogsModule = () => {
   };
 
   useEffect(() => {
-    fetchLogs();
+    fetchLogs(false);
   }, []);
 
   const handleUpload = async () => {
@@ -463,8 +517,9 @@ const UsageLogsModule = () => {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setReport(response.data);
-      // Immediately refresh live logs table from DB
-      fetchLogs();
+      invalidateCache('/api/usage-logs');
+      invalidateCache('/api/dashboard');
+      fetchLogs(true);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to upload CSV file');
     } finally {
@@ -479,7 +534,7 @@ const UsageLogsModule = () => {
           <h2>Usage Logs & Ingestion</h2>
           <p style={{ color: 'var(--text-muted)' }}>Bulk import smart meter readings and audit real consumption logs</p>
         </div>
-        <button className="btn-secondary" onClick={fetchLogs}>
+        <button className="btn-secondary" onClick={() => fetchLogs(true)}>
           <RefreshCw size={16} /> Refresh Logs
         </button>
       </div>
@@ -579,27 +634,29 @@ const UsageLogsModule = () => {
    3. HOUSEHOLDS MODULE (With Real Modal to Add Household)
 ========================================================= */
 const HouseholdsModule = () => {
-  const [households, setHouseholds] = useState<any[]>([]);
-  const [apartments, setApartments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedHh = clientCache.get('/api/households')?.data;
+  const cachedApt = clientCache.get('/api/apartments')?.data;
+  const [households, setHouseholds] = useState<any[]>(cachedHh || []);
+  const [apartments, setApartments] = useState<any[]>(cachedApt || []);
+  const [loading, setLoading] = useState(!cachedHh || !cachedApt);
   const [showModal, setShowModal] = useState(false);
-  const [selectedApt, setSelectedApt] = useState<string>('');
+  const [selectedApt, setSelectedApt] = useState<string>(cachedApt && cachedApt.length > 0 ? cachedApt[0].id.toString() : '');
   const [houseNumber, setHouseNumber] = useState('');
   const [newAptName, setNewAptName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  const loadData = () => {
-    setLoading(true);
+  const loadData = (forceFresh = false) => {
+    if (!cachedHh || forceFresh) setLoading(true);
     Promise.all([
-      axios.get('/api/households'),
-      axios.get('/api/apartments')
+      apiGetCached('/api/households', forceFresh),
+      apiGetCached('/api/apartments', forceFresh)
     ])
-      .then(([hhRes, aptRes]) => {
-        setHouseholds(hhRes.data);
-        setApartments(aptRes.data);
-        if (aptRes.data.length > 0) {
-          setSelectedApt(aptRes.data[0].id.toString());
+      .then(([hhData, aptData]) => {
+        setHouseholds(hhData);
+        setApartments(aptData);
+        if (aptData.length > 0 && !selectedApt) {
+          setSelectedApt(aptData[0].id.toString());
         }
         setLoading(false);
       })
@@ -610,7 +667,7 @@ const HouseholdsModule = () => {
   };
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, []);
 
   const handleCreateHousehold = async (e: React.FormEvent) => {
@@ -641,7 +698,10 @@ const HouseholdsModule = () => {
       setShowModal(false);
       setHouseNumber('');
       setNewAptName('');
-      loadData();
+      invalidateCache('/api/households');
+      invalidateCache('/api/apartments');
+      invalidateCache('/api/dashboard');
+      loadData(true);
     } catch (err: any) {
       setFeedback(err.response?.data?.message || 'Failed to create household');
     } finally {
@@ -759,10 +819,12 @@ const HouseholdsModule = () => {
    4. BILLING ENGINE MODULE (Real Cycles, Finalize & Tariffs)
 ========================================================= */
 const BillingModule = () => {
-  const [apartments, setApartments] = useState<any[]>([]);
-  const [cycles, setCycles] = useState<any[]>([]);
+  const cachedApt = clientCache.get('/api/apartments')?.data;
+  const cachedCycles = clientCache.get('/api/billing-cycles')?.data;
+  const [apartments, setApartments] = useState<any[]>(cachedApt || []);
+  const [cycles, setCycles] = useState<any[]>(cachedCycles || []);
   const [tariffPlans, setTariffPlans] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedApt || !cachedCycles);
   const [finalizing, setFinalizing] = useState(false);
   const [feedback, setFeedback] = useState('');
   
@@ -777,17 +839,19 @@ const BillingModule = () => {
   const [tier1Limit, setTier1Limit] = useState('15.00');
   const [tier2Rate, setTier2Rate] = useState('2.50');
 
-  const loadBillingData = async () => {
-    setLoading(true);
+  const loadBillingData = async (forceFresh = false) => {
+    if (!cachedApt || !cachedCycles || forceFresh) setLoading(true);
     try {
-      const aptRes = await axios.get('/api/apartments');
-      setApartments(aptRes.data);
-      const cycleRes = await axios.get('/api/billing-cycles');
-      setCycles(cycleRes.data);
+      const [aptData, cycleData] = await Promise.all([
+        apiGetCached('/api/apartments', forceFresh),
+        apiGetCached('/api/billing-cycles', forceFresh)
+      ]);
+      setApartments(aptData);
+      setCycles(cycleData);
 
-      if (aptRes.data.length > 0) {
-        const tariffRes = await axios.get(`/api/apartments/${aptRes.data[0].id}/tariff-plans`);
-        setTariffPlans(tariffRes.data);
+      if (aptData.length > 0) {
+        const tariffData = await apiGetCached(`/api/apartments/${aptData[0].id}/tariff-plans`, forceFresh);
+        setTariffPlans(tariffData);
       }
     } catch (err) {
       console.error("Failed to load billing data", err);
@@ -797,7 +861,7 @@ const BillingModule = () => {
   };
 
   useEffect(() => {
-    loadBillingData();
+    loadBillingData(false);
   }, []);
 
   const handleFinalize = async (cycleId: number, apartmentId: number) => {
@@ -806,7 +870,10 @@ const BillingModule = () => {
     try {
       const res = await axios.post(`/api/apartments/${apartmentId}/billing-cycles/${cycleId}/finalize`);
       setFeedback(`Success! Finalized cycle #${cycleId} and generated ${res.data.length} household invoice(s).`);
-      loadBillingData();
+      invalidateCache('/api/billing');
+      invalidateCache('/api/invoices');
+      invalidateCache('/api/dashboard');
+      loadBillingData(true);
     } catch (err: any) {
       setFeedback(err.response?.data?.message || 'Failed to finalize billing cycle.');
     } finally {
@@ -1008,14 +1075,15 @@ const BillingModule = () => {
    5. ALERTS MODULE (Live Anomaly Feeds & One-Click Resolve)
 ========================================================= */
 const AlertsModule = () => {
-  const [alerts, setAlerts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedAlerts = clientCache.get('/api/alerts')?.data;
+  const [alerts, setAlerts] = useState<any[]>(cachedAlerts || []);
+  const [loading, setLoading] = useState(!cachedAlerts);
 
-  const fetchAlerts = () => {
-    setLoading(true);
-    axios.get('/api/alerts')
-      .then(res => {
-        setAlerts(res.data);
+  const fetchAlerts = (forceFresh = false) => {
+    if (!cachedAlerts && !alerts.length) setLoading(true);
+    apiGetCached('/api/alerts', forceFresh)
+      .then(data => {
+        setAlerts(data);
         setLoading(false);
       })
       .catch(err => {
@@ -1025,15 +1093,18 @@ const AlertsModule = () => {
   };
 
   useEffect(() => {
-    fetchAlerts();
+    fetchAlerts(false);
   }, []);
 
   const handleResolve = async (id: number) => {
     try {
-      await axios.patch(`/api/alerts/${id}/resolve`);
       setAlerts(prev => prev.map(a => a.id === id ? { ...a, resolved: true } : a));
+      await axios.patch(`/api/alerts/${id}/resolve`);
+      invalidateCache('/api/alerts');
+      invalidateCache('/api/dashboard');
     } catch (err) {
       console.error("Failed to resolve alert", err);
+      fetchAlerts(true);
     }
   };
 
@@ -1052,7 +1123,7 @@ const AlertsModule = () => {
           <h2>Alert Centre</h2>
           <p style={{ color: 'var(--text-muted)' }}>Automated leak detection, consumption anomalies, and operational alerts</p>
         </div>
-        <button className="btn-secondary" onClick={fetchAlerts}>
+        <button className="btn-secondary" onClick={() => fetchAlerts(true)}>
           <RefreshCw size={16} /> Refresh Alerts
         </button>
       </div>
@@ -1115,23 +1186,16 @@ const AlertsModule = () => {
    6. INVOICES MODULE (Live Invoices & Download Real PDF)
 ========================================================= */
 const InvoicesModule = () => {
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedInvoices = clientCache.get('/api/invoices')?.data;
+  const [invoices, setInvoices] = useState<any[]>(cachedInvoices || []);
+  const [loading, setLoading] = useState(!cachedInvoices);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-      </div>
-    );
-  }
-
-  const fetchInvoices = () => {
-    setLoading(true);
-    axios.get('/api/invoices')
-      .then(res => {
-        setInvoices(res.data);
+  const fetchInvoices = (forceFresh = false) => {
+    if (!cachedInvoices && !invoices.length) setLoading(true);
+    apiGetCached('/api/invoices', forceFresh)
+      .then(data => {
+        setInvoices(data);
         setLoading(false);
       })
       .catch(err => {
@@ -1141,8 +1205,16 @@ const InvoicesModule = () => {
   };
 
   useEffect(() => {
-    fetchInvoices();
+    fetchInvoices(false);
   }, []);
+
+  if (loading && invoices.length === 0) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
+        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
+      </div>
+    );
+  }
 
   const handleDownloadPdf = async (invoiceId: number) => {
     setDownloadingId(invoiceId);
@@ -1181,7 +1253,7 @@ const InvoicesModule = () => {
           <h2>Invoices Directory</h2>
           <p style={{ color: 'var(--text-muted)' }}>Audit finalized water utility invoices with instant PDF generation</p>
         </div>
-        <button className="btn-secondary" onClick={fetchInvoices}>
+        <button className="btn-secondary" onClick={() => fetchInvoices(true)}>
           <RefreshCw size={16} /> Refresh
         </button>
       </div>
@@ -1414,8 +1486,9 @@ const ResidentDashboardModule = () => {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [reportSuccess, setReportSuccess] = useState(false);
   const [trendView, setTrendView] = useState<'daily' | 'monthly'>('daily');
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedInvoices = clientCache.get('/api/invoices')?.data;
+  const [invoices, setInvoices] = useState<any[]>(cachedInvoices || []);
+  const [loading, setLoading] = useState(!cachedInvoices);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [tipsCompleted, setTipsCompleted] = useState<Record<number, boolean>>({ 1: true, 3: true });
 
@@ -1423,6 +1496,18 @@ const ResidentDashboardModule = () => {
     const tab = searchParams.get('tab') || 'all';
     setActiveTab(tab);
   }, [location.search]);
+
+  useEffect(() => {
+    apiGetCached('/api/invoices', false)
+      .then(data => {
+        setInvoices(data);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error("Failed to load resident invoices", err);
+        setLoading(false);
+      });
+  }, []);
 
   const dailyTrendData = [
     { period: '17 Oct', usage: 0.42, benchmark: 0.55 },
@@ -1464,18 +1549,6 @@ const ResidentDashboardModule = () => {
     { id: 5, title: 'Evening Balcony Plant Watering', category: 'Balcony Garden', savings: 'Saves ~20 L/day', desc: 'Watering plants at sunset eliminates midday evaporation loss, retaining soil hydration longer.' },
   ];
 
-  useEffect(() => {
-    axios.get('/api/invoices')
-      .then(res => {
-        setInvoices(res.data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error("Failed to load resident invoices", err);
-        setLoading(false);
-      });
-  }, []);
-
   const handleDownloadPdf = async (invoiceId: number) => {
     setDownloadingId(invoiceId);
     try {
@@ -1503,7 +1576,7 @@ const ResidentDashboardModule = () => {
   const completedCount = Object.values(tipsCompleted).filter(Boolean).length;
   const ecoScore = Math.min(100, 78 + completedCount * 4);
 
-  if (loading) {
+  if (loading && activeTab === 'invoices' && invoices.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
         <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
@@ -1917,11 +1990,12 @@ const ResidentDashboardModule = () => {
 ========================================================= */
 const AdminPanelModule = () => {
   const [activeTab, setActiveTab] = useState<'comparison' | 'upload' | 'cycles' | 'tariff' | 'bulk'>('comparison');
-  const [apartments, setApartments] = useState<any[]>([]);
-  const [cycles, setCycles] = useState<any[]>([]);
+  const cachedApt = clientCache.get('/api/apartments')?.data;
+  const cachedCycles = clientCache.get('/api/billing-cycles')?.data;
+  const [apartments, setApartments] = useState<any[]>(cachedApt || []);
+  const [cycles, setCycles] = useState<any[]>(cachedCycles || []);
   const [tariffPlans, setTariffPlans] = useState<any[]>([]);
   const [bulkPurchases, setBulkPurchases] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   
   // Meter reading upload
@@ -1959,35 +2033,31 @@ const AdminPanelModule = () => {
     { household: 'D-402', usage: 13.9, status: 'Tier 1 Normal', color: '#10b981' },
   ];
 
-  const loadAdminData = async () => {
-    setLoading(true);
+  const loadAdminData = async (forceFresh = false) => {
     try {
-      const aptRes = await axios.get('/api/apartments');
-      setApartments(aptRes.data);
-      const cycleRes = await axios.get('/api/billing-cycles');
-      setCycles(cycleRes.data);
+      const [aptData, cycleData] = await Promise.all([
+        apiGetCached('/api/apartments', forceFresh),
+        apiGetCached('/api/billing-cycles', forceFresh)
+      ]);
+      setApartments(aptData);
+      setCycles(cycleData);
 
-      if (aptRes.data.length > 0) {
-        const aptId = aptRes.data[0].id;
-        const tariffRes = await axios.get(`/api/apartments/${aptId}/tariff-plans`);
-        setTariffPlans(tariffRes.data);
-        
-        try {
-          const bulkRes = await axios.get(`/api/apartments/${aptId}/bulk-purchases`);
-          setBulkPurchases(bulkRes.data);
-        } catch (e) {
-          // Fallback if none recorded yet
-        }
+      if (aptData.length > 0) {
+        const aptId = aptData[0].id;
+        const [tariffData, bulkData] = await Promise.all([
+          apiGetCached(`/api/apartments/${aptId}/tariff-plans`, forceFresh).catch(() => []),
+          apiGetCached(`/api/apartments/${aptId}/bulk-purchases`, forceFresh).catch(() => [])
+        ]);
+        setTariffPlans(tariffData);
+        setBulkPurchases(bulkData);
       }
     } catch (err) {
       console.error("Failed to load admin data", err);
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAdminData();
+    loadAdminData(false);
   }, []);
 
   const handleUploadCsv = async () => {
@@ -2081,14 +2151,6 @@ const AdminPanelModule = () => {
       setSavingBulk(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-      </div>
-    );
-  }
 
   return (
     <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
@@ -2818,6 +2880,10 @@ const SmartDashboard = () => {
 const AppLayout = () => {
   const location = useLocation();
   const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    prefetchCoreData();
+  }, [token]);
   
   if (location.pathname === '/login') {
     return <Auth initialMode="login" />;
@@ -2847,7 +2913,7 @@ const AppLayout = () => {
       <Sidebar />
       <div className="main-content" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
         <Topbar />
-        <AnimatePresence mode="wait">
+        <AnimatePresence initial={false}>
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<SmartDashboard />} />
             <Route path="/dashboard" element={<SmartDashboard />} />

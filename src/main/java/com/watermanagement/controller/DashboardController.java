@@ -41,9 +41,9 @@ public class DashboardController {
     public DashboardData getDashboardData() {
         long totalApartments = apartmentRepository.count();
         long totalHouseholds = householdRepository.count();
-        long activeAlerts = alertRepository.findAll().stream().filter(a -> !a.isResolved()).count();
+        long activeAlerts = alertRepository.countByResolvedFalse();
 
-        List<WaterUsageLog> allLogs = usageLogRepository.findAll();
+        List<WaterUsageLog> allLogs = usageLogRepository.findAllWithDetails();
 
         BigDecimal avgDailyUsage = BigDecimal.ZERO;
         if (!allLogs.isEmpty()) {
@@ -73,9 +73,8 @@ public class DashboardController {
                 ))
                 .collect(Collectors.toList());
 
-        // Real Alerts from Database
-        List<AlertSummary> alerts = alertRepository.findAll().stream()
-                .sorted((a, b) -> b.getId().compareTo(a.getId()))
+        // Real Alerts from Database (Single optimized query)
+        List<AlertSummary> alerts = alertRepository.findAllWithDetails().stream()
                 .limit(4)
                 .map(a -> {
                     String type = a.getAlertType() != null ? a.getAlertType().toLowerCase() : "alert";
