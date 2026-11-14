@@ -62,10 +62,6 @@ const Sidebar = () => {
       </div>
 
       <div className="nav-menu">
-        <Link to="/home" className={isActive("/home")}>
-          <Sparkles size={18} /> Home Showcase
-        </Link>
-
         {isAdmin ? (
           <>
             <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', padding: '0.6rem 1rem 0.2rem', letterSpacing: '0.04em' }}>Society Management</div>
@@ -165,7 +161,6 @@ const Topbar = () => {
   return (
     <div className="topbar">
       <div className="topbar-nav">
-        <Link to="/home" className={isActive("/home")}>Showcase</Link>
         {isAdmin ? (
           <>
             <Link to="/dashboard" className={(isActive("/") || isActive("/dashboard")) ? "topbar-link active" : "topbar-link"}>Overview</Link>
