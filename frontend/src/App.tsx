@@ -7,11 +7,22 @@ import {
   FileBox, BarChart2, Settings, Loader2, LogOut, Download, Plus, CheckCircle, Sparkles,
   LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Key,
   TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck,
-  Radio, Wrench
+  Radio, Wrench, Sun, Moon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
 import HomePage from './HomePage';
+
+// Theme Context for persistent dark/light theme toggle
+export const ThemeContext = React.createContext<{
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
+}>({
+  theme: 'light',
+  toggleTheme: () => {}
+});
+
+export const useTheme = () => React.useContext(ThemeContext);
 
 // Automatically attach Bearer token to all requests
 axios.interceptors.request.use((config) => {
@@ -30,6 +41,7 @@ const pageVariants: any = {
 };
 
 const Sidebar = () => {
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const currentTab = searchParams.get('tab') || '';
@@ -51,7 +63,7 @@ const Sidebar = () => {
         {isAdmin ? 'AquaTrack Pro' : 'AquaTrack Resident'}
       </div>
 
-      <div style={{ padding: '0.75rem 1rem', margin: '0 1rem 0.5rem', background: 'rgba(255,255,255,0.7)', borderRadius: '0.75rem', border: '1px solid var(--border)' }}>
+      <div className="sidebar-session-card">
         <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em' }}>Active Session</div>
         <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
@@ -114,7 +126,18 @@ const Sidebar = () => {
           </>
         )}
 
-        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: '0.5rem' }}>
+        <button
+          type="button"
+          className="nav-item theme-nav-toggle"
+          onClick={toggleTheme}
+          style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: 'auto' }}
+          title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+        >
+          {theme === 'dark' ? <Sun size={18} style={{ color: '#f59e0b' }} /> : <Moon size={18} style={{ color: '#6366f1' }} />}
+          <span>{theme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>
+        </button>
+
+        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: '0.25rem' }}>
           <Settings size={18} /> Account Settings
         </Link>
         <button 
@@ -133,6 +156,7 @@ const Sidebar = () => {
 };
 
 const Topbar = () => {
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const currentTab = searchParams.get('tab') || '';
@@ -182,6 +206,17 @@ const Topbar = () => {
         )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        {/* Dark / Light Theme Toggle */}
+        <button 
+          type="button"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          className="theme-toggle-btn"
+        >
+          {theme === 'dark' ? <Sun size={15} style={{ color: '#fbbf24' }} /> : <Moon size={15} style={{ color: '#6366f1' }} />}
+          <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+        </button>
+
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>{userName || 'Logged in'}</div>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', background: isAdmin ? '#dbeafe' : '#dcfce7', color: isAdmin ? '#1e40af' : '#166534', borderRadius: '4px' }}>
@@ -1524,15 +1559,16 @@ const ResidentDashboardModule = () => {
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
+            className={`resident-subtab-btn ${activeTab === t.id ? 'active' : ''}`}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '0.4rem',
               padding: '0.45rem 0.85rem',
               borderRadius: '8px',
-              border: activeTab === t.id ? '1px solid #059669' : '1px solid #e2e8f0',
-              background: activeTab === t.id ? '#ecfdf5' : '#ffffff',
-              color: activeTab === t.id ? '#065f46' : '#64748b',
+              border: activeTab === t.id ? '1px solid #059669' : '1px solid var(--border)',
+              background: activeTab === t.id ? '#ecfdf5' : 'var(--bg-surface)',
+              color: activeTab === t.id ? '#065f46' : 'var(--text-muted)',
               fontWeight: activeTab === t.id ? 700 : 500,
               fontSize: '0.8rem',
               cursor: 'pointer',
@@ -1612,16 +1648,18 @@ const ResidentDashboardModule = () => {
               <h3 className="panel-title">Household Consumption Trends</h3>
               <span className="panel-subtitle">Meter readings vs Community Baseline</span>
             </div>
-            <div style={{ display: 'flex', gap: '0.25rem', background: '#f1f5f9', padding: '3px', borderRadius: '8px' }}>
+            <div className="trend-toggle-box" style={{ display: 'flex', gap: '0.25rem', padding: '3px', borderRadius: '8px' }}>
               <button 
                 onClick={() => setTrendView('daily')}
-                style={{ border: 'none', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer', background: trendView === 'daily' ? '#ffffff' : 'transparent', color: trendView === 'daily' ? '#0f172a' : '#64748b', boxShadow: trendView === 'daily' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none' }}
+                className={`trend-toggle-btn ${trendView === 'daily' ? 'active' : ''}`}
+                style={{ border: 'none', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer' }}
               >
                 14-Day Daily
               </button>
               <button 
                 onClick={() => setTrendView('monthly')}
-                style={{ border: 'none', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer', background: trendView === 'monthly' ? '#ffffff' : 'transparent', color: trendView === 'monthly' ? '#0f172a' : '#64748b', boxShadow: trendView === 'monthly' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none' }}
+                className={`trend-toggle-btn ${trendView === 'monthly' ? 'active' : ''}`}
+                style={{ border: 'none', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 600, borderRadius: '6px', cursor: 'pointer' }}
               >
                 6-Month Trend
               </button>
@@ -1770,11 +1808,12 @@ const ResidentDashboardModule = () => {
               return (
                 <div 
                   key={tip.id} 
+                  className={`resident-tip-card ${isDone ? 'done' : ''}`}
                   style={{ 
                     padding: '0.75rem', 
                     borderRadius: '8px', 
-                    border: isDone ? '1px solid #86efac' : '1px solid #e2e8f0', 
-                    background: isDone ? '#f0fdf4' : '#ffffff',
+                    border: isDone ? '1px solid #86efac' : '1px solid var(--border)', 
+                    background: isDone ? '#f0fdf4' : 'var(--bg-surface)',
                     display: 'flex', 
                     justifyContent: 'space-between', 
                     alignItems: 'center', 
@@ -1783,15 +1822,15 @@ const ResidentDashboardModule = () => {
                 >
                   <div style={{ flex: 1, paddingRight: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', padding: '2px 6px', borderRadius: '4px', background: '#f1f5f9', color: '#475569' }}>
+                      <span style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', padding: '2px 6px', borderRadius: '4px', background: 'var(--border)', color: 'var(--text-muted)' }}>
                         {tip.category}
                       </span>
-                      <strong style={{ fontSize: '0.85rem', color: '#1e293b' }}>{tip.title}</strong>
+                      <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>{tip.title}</strong>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
                       {tip.savings}
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {tip.desc}
                     </div>
                   </div>
@@ -2842,9 +2881,29 @@ const AppLayout = () => {
 };
 
 export default function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('appTheme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('appTheme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+  };
+
   return (
-    <BrowserRouter>
-      <AppLayout />
-    </BrowserRouter>
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      <BrowserRouter>
+        <AppLayout />
+      </BrowserRouter>
+    </ThemeContext.Provider>
   );
 }

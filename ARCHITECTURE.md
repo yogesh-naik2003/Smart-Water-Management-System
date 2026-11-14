@@ -216,3 +216,4 @@ Services provisioned:
 - `aquatrack_db`: PostgreSQL 15 database on port `5432`
 - `aquatrack_backend`: Spring Boot 3.2 application on port `8081`
 - `aquatrack_frontend`: React Vite static Nginx server on port `80`
+

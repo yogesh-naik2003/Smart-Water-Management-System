@@ -134,3 +134,4 @@ graph TD
    * Review system anomaly alerts in the Alert Centre.
 3. **Interactive API Explorer (`/swagger-ui/index.html`)**:
    * Explore JWT-secured REST APIs.
+
