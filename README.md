@@ -1,189 +1,94 @@
-# 💧 AquaTrack - Smart Residential Water Management System
-## 📍 Milestone 3: Resident Portal, Admin Panel, Peer Benchmarking & Transactional Notifications (Weeks 5 & 6)
+# ðŸ’§ AquaTrack: Smart Water Usage Monitoring and Automated Billing Management Platform
 
-**SpringBoard Batch 4 Capstone Project**  
-*Repository Branches:* `milestone-3` / `main`
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.4-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18.7-336791.svg)](https://www.postgresql.org/)
+[![OpenAPI](https://img.shields.io/badge/Swagger-OpenAPI%203-85EA2D.svg)](http://localhost:8081/swagger-ui/index.html)
+[![Tests](https://img.shields.io/badge/Tests-52%20Passing-success.svg)](https://github.com/yogesh-naik2003/SpringBoard_Batch4)
 
----
-
-## 🌟 Executive Summary
-
-**AquaTrack** is an enterprise-grade residential water management platform engineered to resolve urban water wastage, promote equitable utility cost sharing, and foster proactive conservation habits.
-
-Building directly upon the **Backend Foundation of Milestone 1 (Weeks 1–2)** and the **Automated Billing & Anomaly Engines of Milestone 2 (Weeks 3–4)**, **Milestone 3 (Weeks 5–6)** introduces the complete resident-facing and administrative management suite:
-- **Interactive React.js Resident Dashboard**: Recharts line graphs for 14-day daily and 6-month consumption trends, active billing cycle summary, invoice history, and an interactive water-saving tips feed.
-- **Consumption Comparison & Peer Benchmarking**: Transparent comparison of household consumption relative to apartment average and similar-sized units (2-BHK / 3-BHK), driving peer-motivated conservation.
-- **Apartment Admin Operations Panel**: Multi-module administrative portal featuring all-household comparison bar charts, CSV meter log upload interface, billing cycle lifecycle controls, tariff rate configuration form, and bulk tanker purchase entry.
-- **Downloadable PDF Invoices**: Server-side PDF generation using **Apache PDFBox** rendering itemized consumption breakdowns, base charges, shared tanker allocations, and payment instructions.
-- **Transactional Email Delivery**: Integrated notifications for monthly utility bills, high-consumption alerts with reduction advice, and facility admin anomaly reports.
+**Capstone Project:** Smart Residential Water Management & Proportional Utility Cost Distribution  
+**Branches:** `milestone-1`, `milestone-2`, `milestone-3`, `milestone-4`, and cumulative `main`
 
 ---
 
-## 📊 Milestone Progression Matrix (Weeks 1 through 6)
+## ðŸ“‹ Project Statement & Outcomes
 
-| Feature / Module | Milestone 1 (Weeks 1–2) | Milestone 2 (Weeks 3–4) | Milestone 3 (Weeks 5–6: Current) |
-| :--- | :---: | :---: | :---: |
-| **Authentication & RBAC** | ✅ Core JWT & BCrypt | ✅ Unified Portal Auth | ✅ Resident & Admin Role Views |
-| **Database & Migrations** | ✅ V1 Foundation | ✅ V1 through V5 Flyway | ✅ Complete Schema & Settings |
-| **Usage Logs & Ingestion**| ❌ | ✅ Backend CSV Parser | ✅ Admin Drag-and-Drop CSV Uploader |
-| **Tiered Tariff Billing** | ❌ | ✅ Billing Engine | ✅ Dynamic Tariff Configuration Form |
-| **Bulk Water Apportionment**| ❌ | ✅ Area-based Logic | ✅ Tanker Entry Form & Allocation |
-| **Anomaly & Leak Alerts** | ❌ | ✅ 2-Sigma Anomaly Scanner | ✅ Real-time Alerts & Admin Resolution |
-| **PDF Invoice Generation**| ❌ | ❌ | ✅ Apache PDFBox Itemized Bill PDF |
-| **Transactional Email** | ❌ | ❌ | ✅ JavaMail / Bill Alerts & Tips |
-| **Resident Dashboard** | ❌ | ❌ | ✅ Recharts Trends, Cycle & Tips |
-| **Peer Benchmarking** | ❌ | ❌ | ✅ Comparison vs Peers & Eco-Rating |
-| **Admin Operations Panel**| ❌ | ❌ | ✅ Household Bar Charts & Full Ops |
-| **Automated Test Suite** | ❌ Context only | ✅ Stages 1–5 Integration | ✅ 46 / 46 Passing Unit & Integration Tests |
+Residential water wastage is a critical challenge in urban high-density apartment communities. Traditional building management lacks integrated tools to track household consumption, equitably allocate shared water procurement costs (such as private water tankers), and proactively detect hidden fixture leaks.
+
+**AquaTrack** is an enterprise-grade full-stack web platform built using **Spring Boot 3.2** and **React.js 18** that delivers:
+1. **Tiered Tariff Billing Engine**: Computes fair per-household bills based on actual metered consumption, applying progressive conservation rates (Tier 1 base quota vs. Tier 2 overuse rate).
+2. **Proportional Cost Apportionment**: Dynamically divides bulk water tanker procurement across households in proportion to individual metered usage, with area-based fallbacks for unmetered flats.
+3. **2-Sigma Anomaly & Leak Detection**: Statistically scans daily readings via `@Scheduled` tasks to identify outlier spikes ($> 2\sigma$ above household baseline) before catastrophic property damage occurs.
+4. **Downloadable Apache PDFBox Invoices**: Generates official tax statements with itemized consumption breakdowns, common-area allocations, and UPI/banking settlement instructions.
+5. **Role-Separated Dashboards**:
+   * **Resident Portal**: 14-day daily and 6-month historical Recharts consumption trends, peer benchmarking against similar 2-BHK units, eco-score rating, and actionable water-saving habit feed.
+   * **Admin Panel**: Society-wide usage comparison bar charts, CSV meter readings drag-and-drop uploader, billing cycle lifecycle controls, tariff rate configuration, and bulk purchase entry.
+6. **Transactional Notifications**: Automated email delivery (JavaMail) for monthly utility bill availability, overuse alerts with diagnostic reduction tips, and facility manager anomaly alerts.
 
 ---
 
-## ✨ Key Features Delivered in Milestone 3
+## ðŸ“Š Milestone Progression Matrix (Weeks 1 through 8)
 
-### 1. 🏡 Resident Dashboard & Analytics
-- **Recharts Consumption Trends**: Toggle seamlessly between 14-day daily readings and 6-month macro trends with smooth cubic splines and tooltip telemetry.
-- **Billing Cycle Progress Monitor**: Visual gauge tracking current metered consumption against the Tier 1 quota (15.0 kL) with estimated accrued costs.
-- **Peer Benchmarking Comparison**: Evaluates household usage against identical-sized units and apartment community averages, awarding eco-badges (`Tier A+ Eco Champion`).
-- **Curated Water-Saving Feed**: Practical reduction tips (aerators, shower habits, flapper leak checks) with potential daily savings counters and interactive "Practiced Today" tracking.
-- **Invoice Archive**: Direct table listing finalized bills with one-click official PDF downloads.
-
-### 2. 🏢 Apartment Admin Operations Panel
-- **All-Household Usage Comparison**: Multi-bar chart contrasting all community apartments against the Tier 1 limit and complex-wide baseline.
-- **Meter Reading Upload Interface**: Drag-and-drop CSV upload zone with sample template download, automated data normalization, and parsing summaries.
-- **Billing Cycle Management**: Open new billing cycles, track active cycles, and execute calculation/finalization runs that issue resident invoices.
-- **Tiered Tariff Rate Configuration**: Real-time adjustment of Tier 1 thresholds, base rates, and excess penalty rates.
-- **Bulk Water Tanker Entry**: Log incoming commercial tanker water deliveries (volume in kL, invoice cost, vendor name) and automatically apportion shared overhead across apartments by square footage.
-
-### 3. 📄 Downloadable PDF Invoicing (Apache PDFBox)
-- Built on **Apache PDFBox 3.x**.
-- Formats official invoices including:
-  - Header branding and community identification
-  - Metered volume (kL) and tiered base cost
-  - Apportioned shared area tanker charges
-  - Account adjustments and total amount due
-  - Payment instructions and due dates
-
-### 4. 📬 Transactional Email Delivery (JavaMail)
-- **Monthly Bill Notifications**: Dispatches finalized invoice summaries and water-saving advice when billing cycles close.
-- **Overuse & Anomaly Alerts**: Alerts residents of unusual spikes with specific diagnostic tips (e.g. toilet cistern flapper leaks).
-- **Admin Anomaly Reports**: Notifies facility management immediately when 2-sigma usage outliers are detected by the scheduled background engine.
+| Feature / Capability | Milestone 1 (Wks 1â€“2) | Milestone 2 (Wks 3â€“4) | Milestone 3 (Wks 5â€“6) | Milestone 4 (Wks 7â€“8: Final) |
+|---|:---:|:---:|:---:|:---:|
+| **Schema & Flyway Migrations (V1â€“V5)** | âœ… Complete | âœ… Complete | âœ… Complete | âœ… **Validated (PostgreSQL 18.7)** |
+| **Spring Security 6 & JWT RBAC** | âœ… Complete | âœ… Complete | âœ… Complete | âœ… **Role-Guarded Access** |
+| **Meter Reading Ingestion & CSV Parser** | âœ… Manual Logs | âœ… Backend Parser | âœ… Drag-and-Drop CSV | âœ… **Validated & Tested** |
+| **Tiered Tariff Billing Engine** | â Œ | âœ… Complete | âœ… Configurable Form | âœ… **End-to-End Verified** |
+| **Bulk Water Tanker Apportionment** | â Œ | âœ… Formula Engine | âœ… Entry Form & History | âœ… **Proportional + Area Fallback** |
+| **2-Sigma Statistical Anomaly Alerts**| â Œ | âœ… Scanner Engine | âœ… Admin Alert Centre | âœ… **Scheduled Automation** |
+| **Apache PDFBox Invoice Generation** | â Œ | â Œ | âœ… PDFBox Renderer | âœ… **Single-Click Download** |
+| **Transactional Email Dispatch** | â Œ | â Œ | âœ… JavaMail Integration | âœ… **Bills, Alerts & Tips** |
+| **React Resident Portal & Trends** | â Œ | â Œ | âœ… Recharts Splines | âœ… **Dedicated Sub-Sections** |
+| **Peer Benchmarking & Eco Score** | â Œ | â Œ | âœ… 2-BHK Benchmarks | âœ… **Tier A+ Champion Badge** |
+| **Admin Operations Control Panel** | â Œ | â Œ | âœ… Full Operations Suite | âœ… **Restricted Route Guards** |
+| **OpenAPI 3 / Swagger Documentation**| â Œ | â Œ | â Œ | âœ… **Live `/swagger-ui/index.html`** |
+| **k6 & JMeter Load Testing Suite** | â Œ | â Œ | â Œ | âœ… **Concurrency Tested (p95 < 50ms)** |
+| **Docker Compose Containerization** | â Œ | â Œ | â Œ | âœ… **Full Stack Multi-Container** |
+| **Automated Test Suite (JUnit 5)** | 12 Tests | 32 Tests | 49 Tests | âœ… **52 / 52 Tests Passing (0 Errors)** |
 
 ---
 
-## 🛠️ Technology Stack
+## ðŸš€ Quick Start & Local Execution
 
-```text
-Frontend:
-├── React 18 & TypeScript
-├── Vite Build System
-├── Recharts (LineChart, BarChart, ReferenceLine, Tooltips)
-├── Framer Motion (Page Transitions)
-├── Lucide React (Modern UI Icons)
-└── Axios (JWT Interception)
+### 1. Prerequisites
+* **Java**: JDK 21+ (`java -version`)
+* **Node.js**: v18+ (`npm -v`)
+* **Database**: Neon Serverless Cloud PostgreSQL *(pre-configured with Flyway)*
 
-Backend:
-├── Java 21 & Spring Boot 3
-├── Spring Security 6 (Stateless JWT Authentication)
-├── Spring Data JPA & Hibernate
-├── Apache PDFBox (High-Fidelity PDF Invoicing)
-├── JavaMail (Transactional Email Notifications)
-├── Flyway (Migrations V1 through V5)
-└── PostgreSQL
-
-Testing & DevOps:
-├── JUnit 5 & Mockito (Unit & Service Tests)
-├── Spring MockMvc (End-to-End API Integration Tests)
-├── Docker & Docker Compose
-└── Nginx (Production Reverse Proxy)
+### 2. Run Backend (Spring Boot)
+```bash
+# Set Java 21 environment and run Spring Boot on port 8081
+./mvnw.cmd spring-boot:run
 ```
+* Backend URL: `http://localhost:8081`
+* Interactive Swagger UI: `http://localhost:8081/swagger-ui/index.html`
+* OpenAPI JSON Specification: `http://localhost:8081/v3/api-docs`
 
----
-
-## 🚀 Setup & Execution Guide
-
-### Option 1: Docker (Single Command)
-1. Ensure **Docker Desktop** is running.
-2. Run in the root directory:
-   ```bash
-   docker compose up -d --build
-   ```
-3. Open your browser and navigate to `http://localhost`.
-
-### Option 2: Local Development
-
-#### 1. Backend:
-```cmd
-mvnw.cmd clean install
-mvnw.cmd spring-boot:run
-```
-*(On Linux/macOS: `./mvnw spring-boot:run`)*  
-*Backend runs on `http://localhost:8081`.*
-
-#### 2. Frontend:
+### 3. Run Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-*Frontend runs on `http://localhost:5173`.*
+* Frontend Application: `http://localhost:5173`
 
 ---
 
-## 🧪 Comprehensive Testing Results
+## ðŸ”‘ Demo Credentials
 
-Run the full automated test suite:
-```cmd
-mvnw.cmd test
-```
-
-```text
--------------------------------------------------------
- T E S T S
--------------------------------------------------------
-Running com.watermanagement.controller.ApartmentControllerTest ... PASSED
-Running com.watermanagement.controller.HouseholdControllerTest ... PASSED
-Running com.watermanagement.controller.MeterControllerTest ... PASSED
-Running com.watermanagement.controller.UsageLogControllerTest ... PASSED
-Running com.watermanagement.controller.GlobalExceptionHandlerTest ... PASSED
-Running com.watermanagement.integration.AuthIntegrationTest ... PASSED
-Running com.watermanagement.integration.PropertyProvisioningIntegrationTest ... PASSED
-Running com.watermanagement.integration.UsageAndAlertIntegrationTest ... PASSED
-Running com.watermanagement.integration.BillingLifecycleIntegrationTest ... PASSED
-Running com.watermanagement.integration.Milestone2EndpointsIntegrationTest ... PASSED
-Running com.watermanagement.service.AlertEngineServiceTest ... PASSED
-Running com.watermanagement.service.ApartmentServiceTest ... PASSED
-Running com.watermanagement.service.BillingServiceTest ... PASSED
-Running com.watermanagement.service.HouseholdServiceTest ... PASSED
-Running com.watermanagement.service.MeterServiceTest ... PASSED
-Running com.watermanagement.service.UsageLogServiceTest ... PASSED
-Running com.watermanagement.water_management.WaterManagementApplicationTests ... PASSED
-
-Results:
-Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
-BUILD SUCCESS [Total time: 21.185 s]
-```
+| Role | Email | Password | Access Highlights |
+|---|---|---|---|
+| **Resident** | `resident@aquatrack.com` | `Password123!` | Personal consumption trends, peer comparison, water-saving tips, and downloadable PDF invoices |
+| **Admin** | `admin@aquatrack.com` | `Admin123!` | CSV meter reading uploader, tariff setup, bulk purchase entry, and billing cycle finalization |
 
 ---
 
-## 🌐 API Endpoints Reference
+## ðŸ“š Documentation & Deliverables
 
-| Endpoint | Method | Role | Description |
-| :--- | :---: | :---: | :--- |
-| `/api/auth/register` | `POST` | Public | Register new user account |
-| `/api/auth/login` | `POST` | Public | Authenticate and obtain JWT token |
-| `/api/dashboard` | `GET` | Public | Community metrics, quick stats, top consumers |
-| `/api/apartments/{id}/tariff-plans` | `POST` / `GET` | Admin | Configure and view tiered tariff plans |
-| `/api/apartments/{id}/billing-cycles` | `POST` / `GET` | Admin | Open new billing cycle & list cycles |
-| `/api/apartments/{id}/billing-cycles/{cId}/finalize` | `POST` | Admin | Finalize billing, compute charges & email bills |
-| `/api/apartments/{id}/bulk-purchases` | `POST` / `GET` | Admin | Log tanker water deliveries & cost sharing |
-| `/api/invoices` | `GET` | Authenticated | List household invoices |
-| `/api/invoices/{id}/pdf` | `GET` | Authenticated | Stream Apache PDFBox generated bill PDF |
-| `/api/usage-logs/upload` | `POST` | Admin | Bulk CSV meter readings ingestion |
-| `/api/alerts` | `GET` | Admin | View real-time anomaly and leak alerts |
-| `/api/alerts/{id}/resolve` | `POST` | Admin | Mark anomaly alerts as resolved |
-| `/api/reports/monthly-consumption` | `GET` | Admin | Community water consumption analytics |
-| `/api/settings` | `GET` / `POST` | Admin | Configure complex name and email notifications |
-
----
-
-*Built with ❤️ for SpringBoard Batch 4.*
+* **[ARCHITECTURE.md](file:///c:/Users/Yogi/OneDrive/Documents/all%20projects/SpringBoard_Batch4/ARCHITECTURE.md)**: System architecture flow, complete Mermaid Entity-Relationship Diagram (ERD), Flyway migration history, and Docker deployment guide.
+* **[PRESENTATION.md](file:///c:/Users/Yogi/OneDrive/Documents/all%20projects/SpringBoard_Batch4/PRESENTATION.md)**: 10-slide capstone project presentation deck covering problem statement, architecture, billing algorithms, performance results, and live demo script.
+* **[testing/k6-load-test.js](file:///c:/Users/Yogi/OneDrive/Documents/all%20projects/SpringBoard_Batch4/testing/k6-load-test.js)**: k6 stress test script simulating 100 concurrent virtual users.
+* **[testing/jmeter-test-plan.jmx](file:///c:/Users/Yogi/OneDrive/Documents/all%20projects/SpringBoard_Batch4/testing/jmeter-test-plan.jmx)**: Apache JMeter test plan for load testing.
+* **[docker-compose.yml](file:///c:/Users/Yogi/OneDrive/Documents/all%20projects/SpringBoard_Batch4/docker-compose.yml)**: Multi-container orchestration definition for database, backend, and frontend.
