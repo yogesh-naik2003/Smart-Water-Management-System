@@ -36,7 +36,7 @@ export default function HomePage() {
   const [tankerReliance, setTankerReliance] = useState(35); // % of water bought via tankers
 
   // 5. Tabbed Ecosystem State
-  const [activeTab, setActiveTab] = useState<'metering' | 'digitaltwin' | 'anomaly' | 'tariffs' | 'invoicing'>('metering');
+  const [activeTab, setActiveTab] = useState<'digitaltwin' | 'anomaly' | 'tariffs' | 'invoicing'>('digitaltwin');
 
   // 6. Interactive Architecture Pipeline Active Node
   const [activePipelineStep, setActivePipelineStep] = useState<number>(0);
@@ -1253,12 +1253,6 @@ export default function HomePage() {
 
         <div className="tabs-header" style={{ marginTop: '3rem' }}>
           <button 
-            className={`tab-pill ${activeTab === 'metering' ? 'active' : ''}`}
-            onClick={() => setActiveTab('metering')}
-          >
-            <Cpu size={16} /> Precision Smart Meters
-          </button>
-          <button 
             className={`tab-pill ${activeTab === 'digitaltwin' ? 'active' : ''}`}
             onClick={() => setActiveTab('digitaltwin')}
           >
@@ -1286,35 +1280,6 @@ export default function HomePage() {
 
         {/* Tab Content Display */}
         <AnimatePresence mode="wait">
-          {activeTab === 'metering' && (
-            <motion.div 
-              key="metering"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              className="showcase-row"
-              style={{ marginTop: '1rem' }}
-            >
-              <div className="showcase-img-box">
-                <img src="/images/smart-meter.jpg" alt="Ultrasonic Smart Meter" style={{ width: '100%', height: 'auto', display: 'block' }} />
-              </div>
-              <div>
-                <span className="section-tag">IoT Digital Telemetry</span>
-                <h3 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'white', marginBottom: '1rem' }}>
-                  Ultrasonic Precision Down to the Single Liter
-                </h3>
-                <p style={{ color: '#cbd5e1', fontSize: '1.05rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-                  Traditional mechanical water meters lose accuracy and jam with sediment. AquaTrack pairs with solid-state ultrasonic meters that calculate flow velocity using high-frequency transit sound waves without moving parts.
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', color: '#cbd5e1' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}><Check size={18} color="#10b981" /> 10-Year lithium battery life with wireless RF / LoRa / WiFi connectivity</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}><Check size={18} color="#10b981" /> Bulk CSV ingestion for manual logging or automated gateway sync</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}><Check size={18} color="#10b981" /> Automatic provisioning of meter IDs upon household registration</div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
           {activeTab === 'digitaltwin' && (
             <motion.div 
               key="digitaltwin"
