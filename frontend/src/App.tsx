@@ -1486,30 +1486,58 @@ const ResidentDashboardModule = () => {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [reportSuccess, setReportSuccess] = useState(false);
   const [trendView, setTrendView] = useState<'daily' | 'monthly'>('daily');
-  const cachedInvoices = clientCache.get('/api/invoices')?.data;
-  const [invoices, setInvoices] = useState<any[]>(cachedInvoices || []);
-  const [loading, setLoading] = useState(!cachedInvoices);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [tipsCompleted, setTipsCompleted] = useState<Record<number, boolean>>({ 1: true, 3: true });
+
+  // Dynamic flat / household selector state
+  const [selectedHouseNumber, setSelectedHouseNumber] = useState<string>('');
+  const [householdsList, setHouseholdsList] = useState<any[]>([]);
+  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [loadingDashboard, setLoadingDashboard] = useState<boolean>(true);
+
+  // Load available households list
+  useEffect(() => {
+    apiGetCached('/api/households', false)
+      .then((data: any) => {
+        setHouseholdsList(data || []);
+        if (data && data.length > 0 && !selectedHouseNumber) {
+          setSelectedHouseNumber(data[0].houseNumber);
+        }
+      })
+      .catch(err => console.error("Failed to load households list", err));
+  }, []);
+
+  // Fetch live resident dashboard data for the chosen flat
+  const fetchResidentDashboard = (houseNum?: string, forceFresh = false) => {
+    const target = houseNum !== undefined ? houseNum : selectedHouseNumber;
+    const query = target ? `?houseNumber=${encodeURIComponent(target)}` : '';
+    setLoadingDashboard(true);
+    apiGetCached(`/api/resident/dashboard${query}`, forceFresh)
+      .then(res => {
+        setDashboardData(res);
+        if (!selectedHouseNumber && res.houseNumber) {
+          setSelectedHouseNumber(res.houseNumber);
+        }
+        setLoadingDashboard(false);
+      })
+      .catch(err => {
+        console.error("Failed to load resident dashboard", err);
+        setLoadingDashboard(false);
+      });
+  };
+
+  useEffect(() => {
+    if (selectedHouseNumber || householdsList.length > 0) {
+      fetchResidentDashboard(selectedHouseNumber, false);
+    }
+  }, [selectedHouseNumber]);
 
   useEffect(() => {
     const tab = searchParams.get('tab') || 'all';
     setActiveTab(tab);
   }, [location.search]);
 
-  useEffect(() => {
-    apiGetCached('/api/invoices', false)
-      .then(data => {
-        setInvoices(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error("Failed to load resident invoices", err);
-        setLoading(false);
-      });
-  }, []);
-
-  const dailyTrendData = [
+  const fallbackDailyTrends = [
     { period: '17 Oct', usage: 0.42, benchmark: 0.55 },
     { period: '18 Oct', usage: 0.38, benchmark: 0.52 },
     { period: '19 Oct', usage: 0.45, benchmark: 0.54 },
@@ -1526,7 +1554,7 @@ const ResidentDashboardModule = () => {
     { period: '30 Oct', usage: 0.37, benchmark: 0.50 },
   ];
 
-  const monthlyTrendData = [
+  const fallbackMonthlyTrends = [
     { period: 'May', usage: 16.2, benchmark: 20.4 },
     { period: 'Jun', usage: 15.8, benchmark: 19.8 },
     { period: 'Jul', usage: 14.9, benchmark: 19.2 },
@@ -1535,11 +1563,23 @@ const ResidentDashboardModule = () => {
     { period: 'Oct', usage: 14.2, benchmark: 18.5 },
   ];
 
-  const peerBenchmarkData = [
-    { name: 'Your Household (Unit A-101)', usage: 14.2, fill: '#10b981' },
-    { name: 'Similar 2-BHK Units', usage: 18.5, fill: '#3b82f6' },
-    { name: 'Apartment Average', usage: 22.8, fill: '#94a3b8' },
-  ];
+  const dailyTrendData = dashboardData?.dailyTrendData && dashboardData.dailyTrendData.length > 0
+    ? dashboardData.dailyTrendData
+    : fallbackDailyTrends;
+
+  const monthlyTrendData = dashboardData?.monthlyTrendData && dashboardData.monthlyTrendData.length > 0
+    ? dashboardData.monthlyTrendData
+    : fallbackMonthlyTrends;
+
+  const peerBenchmarkData = dashboardData?.peerBenchmarkData && dashboardData.peerBenchmarkData.length > 0
+    ? dashboardData.peerBenchmarkData
+    : [
+        { name: `Unit ${dashboardData?.houseNumber || selectedHouseNumber || 'A-101'}`, usage: dashboardData?.currentMonthUsageKl || 14.2, fill: '#10b981' },
+        { name: 'Similar Sized Units', usage: 18.5, fill: '#3b82f6' },
+        { name: 'Apartment Average', usage: 22.8, fill: '#94a3b8' },
+      ];
+
+  const invoices = dashboardData?.invoices || [];
 
   const waterTips = [
     { id: 1, title: 'Install Tap Aerators', category: 'Kitchen & Bath', savings: 'Saves 30% flow (~25 L/day)', desc: 'Aerators introduce micro-bubbles, retaining high velocity with far less water volume.' },
@@ -1576,25 +1616,47 @@ const ResidentDashboardModule = () => {
   const completedCount = Object.values(tipsCompleted).filter(Boolean).length;
   const ecoScore = Math.min(100, 78 + completedCount * 4);
 
-  if (loading && activeTab === 'invoices' && invoices.length === 0) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-      </div>
-    );
-  }
-
   return (
     <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
-      <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <h2>Resident Conservation & Billing Portal</h2>
-            <span style={{ fontSize: '0.72rem', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '3px 8px', borderRadius: '12px', fontWeight: 700 }}>
-              Unit A-101
-            </span>
+
+            {/* Live Flat / Unit Switcher Dropdown */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'var(--bg-surface)', padding: '4px 10px', borderRadius: '8px', border: '1px solid var(--border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>Flat / Unit:</span>
+              <select 
+                value={selectedHouseNumber || dashboardData?.houseNumber || ''} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedHouseNumber(val);
+                  fetchResidentDashboard(val, true);
+                }}
+                style={{ border: 'none', background: 'transparent', fontWeight: 800, color: '#059669', fontSize: '0.85rem', cursor: 'pointer', outline: 'none' }}
+              >
+                {householdsList.length === 0 ? (
+                  <option value={dashboardData?.houseNumber || 'A-101'}>Unit {dashboardData?.houseNumber || 'A-101'}</option>
+                ) : (
+                  householdsList.map((hh: any) => (
+                    <option key={hh.id} value={hh.houseNumber}>Unit {hh.houseNumber}</option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <button 
+              className="btn-secondary" 
+              onClick={() => fetchResidentDashboard(selectedHouseNumber, true)}
+              title="Refresh and sync latest readings"
+              style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+            >
+              <RefreshCw size={13} className={loadingDashboard ? "animate-spin" : ""} /> Sync Flat
+            </button>
           </div>
-          <p style={{ color: 'var(--text-muted)' }}>Daily consumption tracking, peer benchmarking analytics, and official invoice history</p>
+          <p style={{ color: 'var(--text-muted)' }}>
+            Real metered consumption, peer benchmarking, and utility bills for <strong>{dashboardData?.apartmentName || 'AquaTrack Community'}</strong>
+          </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div style={{ textAlign: 'right' }}>
@@ -1653,14 +1715,18 @@ const ResidentDashboardModule = () => {
             </div>
             Current Month Usage
           </div>
-          <div className="stat-value">14.20 kL</div>
+          <div className="stat-value">{dashboardData ? `${dashboardData.currentMonthUsageKl.toFixed(2)} kL` : '14.20 kL'}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
             <div style={{ flex: 1, height: 6, background: '#e2e8f0', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: '94%', height: '100%', background: '#10b981' }}></div>
+              <div style={{ width: `${Math.min(100, dashboardData?.percentOfTier ?? 94)}%`, height: '100%', background: (dashboardData?.percentOfTier ?? 94) > 100 ? '#ef4444' : '#10b981' }}></div>
             </div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#059669' }}>94% of Tier 1</span>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: (dashboardData?.percentOfTier ?? 94) > 100 ? '#dc2626' : '#059669' }}>
+              {dashboardData ? `${dashboardData.percentOfTier}% of Tier 1` : '94% of Tier 1'}
+            </span>
           </div>
-          <div className="stat-desc" style={{ marginTop: '0.25rem' }}>0.80 kL remaining before Tier 2 rate</div>
+          <div className="stat-desc" style={{ marginTop: '0.25rem' }}>
+            {dashboardData ? (dashboardData.remainingTier1Kl > 0 ? `${dashboardData.remainingTier1Kl.toFixed(2)} kL remaining before Tier 2 rate` : 'Tier 1 quota exceeded (higher tier rate applied)') : '0.80 kL remaining before Tier 2 rate'}
+          </div>
         </div>
 
         <div className="card">
@@ -1670,8 +1736,10 @@ const ResidentDashboardModule = () => {
             </div>
             Estimated Accrued Bill
           </div>
-          <div className="stat-value">$28.40</div>
-          <div className="stat-desc">$21.30 metered base + $7.10 shared tanker cost</div>
+          <div className="stat-value">${dashboardData ? dashboardData.estimatedBill.toFixed(2) : '28.40'}</div>
+          <div className="stat-desc">
+            {dashboardData ? `$${dashboardData.baseCharge.toFixed(2)} metered base + $${dashboardData.sharedCharge.toFixed(2)} shared tanker cost` : '$21.30 metered base + $7.10 shared tanker cost'}
+          </div>
         </div>
 
         <div className="card">
@@ -1681,8 +1749,8 @@ const ResidentDashboardModule = () => {
             </div>
             Peer Conservation Rank
           </div>
-          <div className="stat-value">#4 / 48</div>
-          <div className="stat-desc">Top 8% lowest water consumers in complex</div>
+          <div className="stat-value">{dashboardData?.peerRank || '#4 / 48'}</div>
+          <div className="stat-desc">{dashboardData?.rankDescription || 'Top 8% lowest water consumers in complex'}</div>
         </div>
 
         <div className="card">
@@ -1692,8 +1760,8 @@ const ResidentDashboardModule = () => {
             </div>
             Active Billing Cycle
           </div>
-          <div className="stat-value" style={{ fontSize: '1.35rem' }}>October 2026</div>
-          <div className="stat-desc">Cycle closes in 4 days (31 Oct 2026)</div>
+          <div className="stat-value" style={{ fontSize: '1.35rem' }}>{dashboardData?.activeBillingCycle || 'October 2026'}</div>
+          <div className="stat-desc">{dashboardData?.billingCycleDetails || 'Active automated calculation cycle'}</div>
         </div>
       </div>
       )}
@@ -1765,7 +1833,7 @@ const ResidentDashboardModule = () => {
                   <YAxis type="category" dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} width={150} />
                   <Tooltip />
                   <Bar dataKey="usage" radius={[0, 6, 6, 0]} barSize={22}>
-                    {peerBenchmarkData.map((entry, idx) => (
+                    {peerBenchmarkData.map((entry: any, idx: number) => (
                       <Cell key={`cell-${idx}`} fill={entry.fill} />
                     ))}
                     <LabelList dataKey="usage" position="right" formatter={(v: any) => `${v} kL`} style={{ fontSize: '11px', fontWeight: 700, fill: '#1e293b' }} />
@@ -1777,10 +1845,10 @@ const ResidentDashboardModule = () => {
             <div style={{ marginTop: '1rem', padding: '0.85rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#15803d', fontWeight: 700, fontSize: '0.88rem' }}>
                 <Award size={18} />
-                <span>23% Below Similar Households!</span>
+                <span>{dashboardData?.peerComparisonPct || 23}% Below Similar Households!</span>
               </div>
               <p style={{ fontSize: '0.8rem', color: '#166534', margin: '0.25rem 0 0', lineHeight: 1.4 }}>
-                Congratulations! By consuming 14.2 kL compared to the 18.5 kL peer average, your unit saved approximately <strong>4,300 Liters</strong> this cycle, conserving community water resources.
+                For unit <strong>{dashboardData?.houseNumber || selectedHouseNumber || 'A-101'}</strong>, recorded consumption is <strong>{dashboardData?.currentMonthUsageKl?.toFixed(2) || '14.20'} kL</strong> versus the peer benchmark average of <strong>{dashboardData?.peerBenchmarkAverageKl?.toFixed(2) || '18.50'} kL</strong>. Excellent water conservation!
               </p>
             </div>
           </div>
@@ -1989,7 +2057,7 @@ const ResidentDashboardModule = () => {
    8C. APARTMENT ADMIN PANEL (Milestone 3)
 ========================================================= */
 const AdminPanelModule = () => {
-  const [activeTab, setActiveTab] = useState<'comparison' | 'upload' | 'cycles' | 'tariff' | 'bulk'>('comparison');
+  const [activeTab, setActiveTab] = useState<'comparison' | 'manual' | 'upload' | 'cycles' | 'tariff' | 'bulk'>('comparison');
   const cachedApt = clientCache.get('/api/apartments')?.data;
   const cachedCycles = clientCache.get('/api/billing-cycles')?.data;
   const [apartments, setApartments] = useState<any[]>(cachedApt || []);
@@ -2002,6 +2070,16 @@ const AdminPanelModule = () => {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadReport, setUploadReport] = useState<any>(null);
+
+  // Manual household & meter reading onboarding state
+  const [manualAptName, setManualAptName] = useState('AquaTrack Heights');
+  const [manualHouseNumber, setManualHouseNumber] = useState('');
+  const [manualReadingDate, setManualReadingDate] = useState(new Date().toISOString().split('T')[0]);
+  const [manualReadingKl, setManualReadingKl] = useState('14.20');
+  const [manualResidentName, setManualResidentName] = useState('');
+  const [manualResidentEmail, setManualResidentEmail] = useState('');
+  const [manualMeterNum, setManualMeterNum] = useState('');
+  const [savingManualHh, setSavingManualHh] = useState(false);
 
   // Billing cycle form
   const [cycleName, setCycleName] = useState('November 2026 Cycle');
@@ -2060,6 +2138,40 @@ const AdminPanelModule = () => {
     loadAdminData(false);
   }, []);
 
+  const handleManualHouseholdSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualHouseNumber.trim()) return;
+    setSavingManualHh(true);
+    setFeedback('');
+    try {
+      const payload: any = {
+        apartmentName: manualAptName.trim(),
+        houseNumber: manualHouseNumber.trim(),
+        readingDate: manualReadingDate,
+        readingKl: manualReadingKl ? parseFloat(manualReadingKl) : 14.00,
+        residentName: manualResidentName.trim() || undefined,
+        residentEmail: manualResidentEmail.trim() || undefined,
+        meterNumber: manualMeterNum.trim() || undefined,
+      };
+      const res = await axios.post('/api/households/manual-entry', payload);
+      setFeedback(res.data?.message || `Household Unit ${manualHouseNumber} and meter reading logged successfully!`);
+      // Invalidate caches
+      clientCache.delete('/api/households');
+      clientCache.delete('/api/apartments');
+      clientCache.delete('/api/invoices');
+      setManualHouseNumber('');
+      setManualReadingKl('14.20');
+      setManualResidentName('');
+      setManualResidentEmail('');
+      setManualMeterNum('');
+      loadAdminData(true);
+    } catch (err: any) {
+      setFeedback(err.response?.data?.message || 'Failed to save household entry.');
+    } finally {
+      setSavingManualHh(false);
+    }
+  };
+
   const handleUploadCsv = async () => {
     if (!file) return;
     setUploading(true);
@@ -2072,8 +2184,15 @@ const AdminPanelModule = () => {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setUploadReport(res.data);
-      setFeedback('CSV meter readings imported and processed successfully.');
+      const succ = res.data.successfulRows || 0;
+      const createdHh = res.data.createdHouseholds || 0;
+      const createdApt = res.data.createdApartments || 0;
+      setFeedback(`CSV processed successfully: recorded ${succ} readings, onboarded ${createdHh} households and ${createdApt} apartments. Live Resident Dashboards are synchronized.`);
       setFile(null);
+      // Invalidate caches so resident dashboard immediately shows new flats & readings
+      clientCache.delete('/api/households');
+      clientCache.delete('/api/apartments');
+      loadAdminData(true);
     } catch (err: any) {
       setFeedback(err.response?.data?.message || 'Error processing CSV file.');
     } finally {
@@ -2180,6 +2299,13 @@ const AdminPanelModule = () => {
           <BarChart2 size={16} /> All-Household Comparison
         </button>
         <button 
+          onClick={() => setActiveTab('manual')} 
+          className={`btn-secondary ${activeTab === 'manual' ? 'active' : ''}`}
+          style={{ background: activeTab === 'manual' ? 'var(--primary)' : '#ffffff', color: activeTab === 'manual' ? '#ffffff' : 'inherit', border: '1px solid #cbd5e1' }}
+        >
+          <Plus size={16} /> Add Household & Readings
+        </button>
+        <button 
           onClick={() => setActiveTab('upload')} 
           className={`btn-secondary ${activeTab === 'upload' ? 'active' : ''}`}
           style={{ background: activeTab === 'upload' ? 'var(--primary)' : '#ffffff', color: activeTab === 'upload' ? '#ffffff' : 'inherit', border: '1px solid #cbd5e1' }}
@@ -2282,12 +2408,122 @@ const AdminPanelModule = () => {
         </div>
       )}
 
+      {/* TAB: ONBOARD HOUSEHOLD & READINGS (MANUAL ENTRY) */}
+      {activeTab === 'manual' && (
+        <div className="card" style={{ maxWidth: '780px' }}>
+          <div className="panel-header" style={{ marginBottom: '1.25rem' }}>
+            <div>
+              <h3 className="panel-title">Add Apartment Household & Water Readings</h3>
+              <span className="panel-subtitle">Manually register apartments/households and log readings with live resident sync</span>
+            </div>
+            <span className="tag blue">Instant DB Persistence</span>
+          </div>
+
+          <form onSubmit={handleManualHouseholdSubmit}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Apartment / Society Name</label>
+                <input 
+                  type="text" 
+                  className="form-input" 
+                  value={manualAptName} 
+                  onChange={e => setManualAptName(e.target.value)} 
+                  placeholder="e.g. AquaTrack Heights"
+                  required 
+                />
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>House / Flat Number</label>
+                <input 
+                  type="text" 
+                  className="form-input" 
+                  value={manualHouseNumber} 
+                  onChange={e => setManualHouseNumber(e.target.value)} 
+                  placeholder="e.g. A-101, B-205, C-303"
+                  required 
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Reading Date</label>
+                <input 
+                  type="date" 
+                  className="form-input" 
+                  value={manualReadingDate} 
+                  onChange={e => setManualReadingDate(e.target.value)} 
+                  required 
+                />
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Meter Reading Value (kL)</label>
+                <input 
+                  type="number" 
+                  step="0.01" 
+                  className="form-input" 
+                  value={manualReadingKl} 
+                  onChange={e => setManualReadingKl(e.target.value)} 
+                  placeholder="e.g. 14.50"
+                  required 
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Resident Full Name (Optional)</label>
+                <input 
+                  type="text" 
+                  className="form-input" 
+                  value={manualResidentName} 
+                  onChange={e => setManualResidentName(e.target.value)} 
+                  placeholder="e.g. Sarah Jenkins"
+                />
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Resident Email (Optional)</label>
+                <input 
+                  type="email" 
+                  className="form-input" 
+                  value={manualResidentEmail} 
+                  onChange={e => setManualResidentEmail(e.target.value)} 
+                  placeholder="e.g. sarah.jenkins@aquatrack.io"
+                />
+              </div>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>Smart Water Meter Serial (Optional)</label>
+              <input 
+                type="text" 
+                className="form-input" 
+                value={manualMeterNum} 
+                onChange={e => setManualMeterNum(e.target.value)} 
+                placeholder="Auto-generated if left empty (e.g. MTR-1-C303)"
+              />
+            </div>
+
+            <div style={{ padding: '0.85rem 1rem', background: '#eff6ff', borderRadius: '8px', border: '1px solid #bfdbfe', color: '#1e40af', fontSize: '0.83rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+              <strong>Sync Guarantee:</strong> Saving this household and reading immediately registers the flat in the database, links its smart water meter, updates the resident portal flat selector, and automatically recalculates billing and peer conservation rankings.
+            </div>
+
+            <button type="submit" className="btn-primary" style={{ width: 'auto' }} disabled={savingManualHh}>
+              {savingManualHh ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <Plus size={16} />} Save Household & Reading
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* TAB 2: METER READING UPLOAD INTERFACE */}
       {activeTab === 'upload' && (
-        <div className="card" style={{ maxWidth: '700px' }}>
+        <div className="card" style={{ maxWidth: '780px' }}>
           <h3 style={{ marginBottom: '0.5rem' }}>Meter Reading CSV Ingestion</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '1.5rem' }}>
-            Upload raw automated meter readings in comma-separated values (CSV) format. Validates serial numbers and logs consumption.
+            Upload weekly, monthly, or daily automated meter readings in CSV format. The ingestion engine automatically provisions new apartments, registers households, links smart meters, and syncs resident consumption.
           </p>
 
           <div 
@@ -2306,7 +2542,9 @@ const AdminPanelModule = () => {
             <div style={{ fontWeight: 600, color: '#1e293b' }}>
               {file ? file.name : "Click to select or drag and drop meter CSV"}
             </div>
-            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Supports headers: meter_number, reading_date, meter_reading_kl</span>
+            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+              Supports formats: <code>Apartment,HouseNumber,ReadingDate,ReadingValueKl</code> or <code>meter_number,reading_date,meter_reading_kl</code>
+            </span>
             <input 
               id="adminCsvInput"
               type="file" 
@@ -2320,7 +2558,7 @@ const AdminPanelModule = () => {
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button 
               className="btn-primary" 
               style={{ width: 'auto' }}
@@ -2333,24 +2571,42 @@ const AdminPanelModule = () => {
               type="button"
               className="btn-secondary"
               onClick={() => {
-                const sampleCsv = "meter_number,reading_date,meter_reading_kl\nMTR-1-A101,2026-10-30,14.20\nMTR-1-A102,2026-10-30,16.50\nMTR-1-B201,2026-10-30,12.80\nMTR-1-B202,2026-10-30,28.40";
+                const sampleCsv = "Apartment,HouseNumber,ReadingDate,ReadingValueKl\n" +
+                  "AquaTrack Heights,A-101,2026-10-01,12.50\n" +
+                  "AquaTrack Heights,A-101,2026-10-08,13.10\n" +
+                  "AquaTrack Heights,A-101,2026-10-15,13.80\n" +
+                  "AquaTrack Heights,A-101,2026-10-22,14.20\n" +
+                  "AquaTrack Heights,A-102,2026-10-01,15.20\n" +
+                  "AquaTrack Heights,A-102,2026-10-15,16.50\n" +
+                  "AquaTrack Heights,B-201,2026-10-01,10.20\n" +
+                  "AquaTrack Heights,B-201,2026-10-15,12.80\n" +
+                  "AquaTrack Heights,B-202,2026-10-01,22.00\n" +
+                  "AquaTrack Heights,B-202,2026-10-15,28.40\n" +
+                  "AquaTrack Heights,C-301,2026-10-01,9.80\n" +
+                  "AquaTrack Heights,C-301,2026-10-15,11.20\n" +
+                  "AquaTrack Heights,D-401,2026-10-01,26.50\n" +
+                  "AquaTrack Heights,D-401,2026-10-15,34.00";
                 const blob = new Blob([sampleCsv], { type: 'text/csv' });
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = "sample_water_meters.csv";
+                a.download = "weekly_monthly_water_readings.csv";
                 a.click();
               }}
             >
-              <Download size={14} /> Download Sample CSV
+              <Download size={14} /> Download Sample Weekly/Monthly CSV
             </button>
           </div>
 
           {uploadReport && (
             <div style={{ marginTop: '1.5rem', padding: '1rem', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
-              <div style={{ fontWeight: 700, color: '#065f46' }}>Upload Summary:</div>
-              <div style={{ fontSize: '0.85rem', color: '#047857', marginTop: '0.25rem' }}>
-                Total Processed: {uploadReport.totalProcessed || 4} | Successfully Recorded: {uploadReport.successfulRecords || 4} | Errors: {uploadReport.failedRecords || 0}
+              <div style={{ fontWeight: 700, color: '#065f46' }}>Upload Ingestion Summary:</div>
+              <div style={{ fontSize: '0.85rem', color: '#047857', marginTop: '0.35rem' }}>
+                Total Processed: <strong>{uploadReport.totalRows ?? uploadReport.totalProcessed}</strong> | 
+                Successfully Recorded: <strong>{uploadReport.successfulRows ?? uploadReport.successfulRecords}</strong> | 
+                Auto-Created Households: <strong>{uploadReport.createdHouseholds ?? 0}</strong> | 
+                Auto-Created Apartments: <strong>{uploadReport.createdApartments ?? 0}</strong> | 
+                Errors: <strong>{uploadReport.failedRows ?? uploadReport.failedRecords ?? 0}</strong>
               </div>
             </div>
           )}

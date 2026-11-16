@@ -11,6 +11,7 @@ import com.watermanagement.repository.ApartmentRepository;
 import com.watermanagement.repository.HouseholdRepository;
 import com.watermanagement.repository.ResidentRepository;
 import com.watermanagement.repository.WaterMeterRepository;
+import com.watermanagement.repository.WaterUsageLogRepository;
 import com.watermanagement.user.User;
 import com.watermanagement.user.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,9 @@ class HouseholdServiceTest {
 
     @Mock
     private WaterMeterRepository meterRepository;
+
+    @Mock
+    private WaterUsageLogRepository usageLogRepository;
 
     @InjectMocks
     private HouseholdService householdService;

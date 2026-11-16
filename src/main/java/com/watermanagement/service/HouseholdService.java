@@ -4,13 +4,23 @@ import com.watermanagement.dto.*;
 import com.watermanagement.entity.Apartment;
 import com.watermanagement.entity.Household;
 import com.watermanagement.entity.Resident;
+import com.watermanagement.entity.WaterMeter;
+import com.watermanagement.entity.WaterUsageLog;
 import com.watermanagement.repository.ApartmentRepository;
 import com.watermanagement.repository.HouseholdRepository;
 import com.watermanagement.repository.ResidentRepository;
+import com.watermanagement.repository.WaterMeterRepository;
+import com.watermanagement.repository.WaterUsageLogRepository;
 import com.watermanagement.user.User;
 import com.watermanagement.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class HouseholdService {
@@ -19,14 +29,21 @@ public class HouseholdService {
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
     private final UserRepository userRepository;
-    private final com.watermanagement.repository.WaterMeterRepository meterRepository;
+    private final WaterMeterRepository meterRepository;
+    private final WaterUsageLogRepository usageLogRepository;
 
-    public HouseholdService(HouseholdRepository householdRepository, ApartmentRepository apartmentRepository, ResidentRepository residentRepository, UserRepository userRepository, com.watermanagement.repository.WaterMeterRepository meterRepository) {
+    public HouseholdService(HouseholdRepository householdRepository,
+                            ApartmentRepository apartmentRepository,
+                            ResidentRepository residentRepository,
+                            UserRepository userRepository,
+                            WaterMeterRepository meterRepository,
+                            WaterUsageLogRepository usageLogRepository) {
         this.householdRepository = householdRepository;
         this.apartmentRepository = apartmentRepository;
         this.residentRepository = residentRepository;
         this.userRepository = userRepository;
         this.meterRepository = meterRepository;
+        this.usageLogRepository = usageLogRepository;
     }
 
     @Transactional
@@ -39,12 +56,12 @@ public class HouseholdService {
 
         String defaultMeterNum = "MTR-" + apartment.getId() + "-" + request.houseNumber().replaceAll("\\s+", "");
         if (meterRepository.findByMeterNumber(defaultMeterNum).isEmpty()) {
-            com.watermanagement.entity.WaterMeter meter = new com.watermanagement.entity.WaterMeter(
+            WaterMeter meter = new WaterMeter(
                     household,
                     defaultMeterNum,
                     "SMART_DIGITAL",
                     "KL",
-                    java.time.LocalDate.now(),
+                    LocalDate.now(),
                     true
             );
             meterRepository.save(meter);
@@ -59,10 +76,10 @@ public class HouseholdService {
         return new HouseholdResponse(household.getId(), household.getApartment().getId(), household.getHouseNumber());
     }
 
-    public java.util.List<HouseholdResponse> getAllHouseholds() {
+    public List<HouseholdResponse> getAllHouseholds() {
         return householdRepository.findAllWithApartment().stream()
                 .map(h -> new HouseholdResponse(h.getId(), h.getApartment().getId(), h.getHouseNumber()))
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -81,5 +98,96 @@ public class HouseholdService {
         resident = residentRepository.save(resident);
 
         return new ResidentResponse(resident.getId(), user.getId(), household.getId(), resident.getFullName(), resident.getPhone());
+    }
+
+    @Transactional
+    public ManualHouseholdEntryResponse manualHouseholdEntry(ManualHouseholdEntryRequest request, String currentUserEmail) {
+        String targetAptName = (request.apartmentName() != null && !request.apartmentName().trim().isEmpty())
+                ? request.apartmentName().trim()
+                : "AquaTrack Heights";
+
+        Apartment apartment = apartmentRepository.findAll().stream()
+                .filter(a -> a.getName() != null && a.getName().equalsIgnoreCase(targetAptName))
+                .findFirst()
+                .orElseGet(() -> {
+                    Apartment newApt = new Apartment(targetAptName, "Green Valley Boulevard", null);
+                    return apartmentRepository.save(newApt);
+                });
+
+        String cleanHouseNumber = request.houseNumber().trim();
+        Household household = householdRepository.findByApartmentIdAndHouseNumber(apartment.getId(), cleanHouseNumber)
+                .orElseGet(() -> {
+                    Household newHh = new Household(apartment, cleanHouseNumber);
+                    return householdRepository.save(newHh);
+                });
+
+        String meterNum = (request.meterNumber() != null && !request.meterNumber().trim().isEmpty())
+                ? request.meterNumber().trim()
+                : "MTR-" + apartment.getId() + "-" + cleanHouseNumber.replaceAll("\\s+", "");
+
+        WaterMeter meter = meterRepository.findByMeterNumber(meterNum)
+                .orElseGet(() -> {
+                    WaterMeter newMeter = new WaterMeter(
+                            household,
+                            meterNum,
+                            "SMART_DIGITAL",
+                            "KL",
+                            LocalDate.now(),
+                            true
+                    );
+                    return meterRepository.save(newMeter);
+                });
+
+        LocalDate date = request.readingDate() != null ? request.readingDate() : LocalDate.now();
+        BigDecimal reading = request.readingKl() != null ? request.readingKl() : BigDecimal.valueOf(14.00);
+
+        User recorder = null;
+        if (currentUserEmail != null) {
+            recorder = userRepository.findByEmail(currentUserEmail).orElse(null);
+        }
+        if (recorder == null) {
+            recorder = userRepository.findAll().stream().findFirst().orElse(null);
+        }
+
+        Optional<WaterUsageLog> existingLog = usageLogRepository.findByMeterIdAndReadingDate(meter.getId(), date);
+        if (existingLog.isPresent()) {
+            existingLog.get().setMeterReadingKl(reading);
+            usageLogRepository.save(existingLog.get());
+        } else {
+            WaterUsageLog log = new WaterUsageLog(meter, date, reading, recorder);
+            usageLogRepository.save(log);
+        }
+
+        if (request.residentEmail() != null && !request.residentEmail().trim().isEmpty()) {
+            String email = request.residentEmail().trim();
+            Optional<User> uOpt = userRepository.findByEmail(email);
+            User residentUser;
+            if (uOpt.isPresent()) {
+                residentUser = uOpt.get();
+            } else {
+                residentUser = new User(
+                        request.residentName() != null && !request.residentName().trim().isEmpty() ? request.residentName().trim() : "Resident " + cleanHouseNumber,
+                        email,
+                        "$2a$10$w09uCksuV8l8Z4oH4p7N8e",
+                        "RESIDENT"
+                );
+                residentUser = userRepository.save(residentUser);
+            }
+            if (residentRepository.findByUserId(residentUser.getId()).isEmpty()) {
+                Resident res = new Resident(residentUser, household, residentUser.getFullName(), "9876543210");
+                residentRepository.save(res);
+            }
+        }
+
+        return new ManualHouseholdEntryResponse(
+                household.getId(),
+                apartment.getId(),
+                apartment.getName(),
+                household.getHouseNumber(),
+                meter.getMeterNumber(),
+                reading,
+                date,
+                "Household Unit " + household.getHouseNumber() + " with reading (" + reading + " kL on " + date + ") successfully saved."
+        );
     }
 }

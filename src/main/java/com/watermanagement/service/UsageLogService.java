@@ -3,8 +3,12 @@ package com.watermanagement.service;
 import com.watermanagement.dto.WaterUsageLogDetailResponse;
 import com.watermanagement.dto.WaterUsageLogRequest;
 import com.watermanagement.dto.WaterUsageLogResponse;
+import com.watermanagement.entity.Apartment;
+import com.watermanagement.entity.Household;
 import com.watermanagement.entity.WaterMeter;
 import com.watermanagement.entity.WaterUsageLog;
+import com.watermanagement.repository.ApartmentRepository;
+import com.watermanagement.repository.HouseholdRepository;
 import com.watermanagement.repository.WaterMeterRepository;
 import com.watermanagement.repository.WaterUsageLogRepository;
 import com.watermanagement.user.User;
@@ -17,6 +21,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -26,11 +31,19 @@ public class UsageLogService {
     private final WaterUsageLogRepository usageLogRepository;
     private final WaterMeterRepository meterRepository;
     private final UserRepository userRepository;
+    private final ApartmentRepository apartmentRepository;
+    private final HouseholdRepository householdRepository;
 
-    public UsageLogService(WaterUsageLogRepository usageLogRepository, WaterMeterRepository meterRepository, UserRepository userRepository) {
+    public UsageLogService(WaterUsageLogRepository usageLogRepository,
+                           WaterMeterRepository meterRepository,
+                           UserRepository userRepository,
+                           ApartmentRepository apartmentRepository,
+                           HouseholdRepository householdRepository) {
         this.usageLogRepository = usageLogRepository;
         this.meterRepository = meterRepository;
         this.userRepository = userRepository;
+        this.apartmentRepository = apartmentRepository;
+        this.householdRepository = householdRepository;
     }
 
     @Transactional
@@ -48,7 +61,13 @@ public class UsageLogService {
         WaterUsageLog log = new WaterUsageLog(meter, request.readingDate(), request.meterReadingKl(), user);
         log = usageLogRepository.save(log);
 
-        return new WaterUsageLogResponse(log.getId(), meter.getId(), log.getReadingDate(), log.getMeterReadingKl(), "RECORDED");
+        return new WaterUsageLogResponse(
+                log.getId(),
+                log.getMeter().getId(),
+                log.getReadingDate(),
+                log.getMeterReadingKl(),
+                "RECORDED"
+        );
     }
 
     public List<WaterUsageLogResponse> getUsageHistory(Long meterId) {
@@ -81,6 +100,24 @@ public class UsageLogService {
                 .collect(Collectors.toList());
     }
 
+    private LocalDate parseFlexibleDate(String dateStr) {
+        String trimmed = dateStr.trim();
+        List<DateTimeFormatter> formatters = List.of(
+                DateTimeFormatter.ISO_LOCAL_DATE,
+                DateTimeFormatter.ofPattern("d/M/yyyy"),
+                DateTimeFormatter.ofPattern("dd/MM/yyyy"),
+                DateTimeFormatter.ofPattern("d-M-yyyy"),
+                DateTimeFormatter.ofPattern("dd-MM-yyyy"),
+                DateTimeFormatter.ofPattern("yyyy/MM/dd")
+        );
+        for (DateTimeFormatter fmt : formatters) {
+            try {
+                return LocalDate.parse(trimmed, fmt);
+            } catch (Exception ignored) {}
+        }
+        return LocalDate.parse(trimmed);
+    }
+
     @Transactional
     public Map<String, Object> uploadCsv(MultipartFile file, String userEmail) {
         User user = userRepository.findByEmail(userEmail)
@@ -88,65 +125,174 @@ public class UsageLogService {
 
         int totalRows = 0;
         int successfulRows = 0;
+        int updatedRows = 0;
         int failedRows = 0;
+        int createdApartments = 0;
+        int createdHouseholds = 0;
         List<Map<String, Object>> errors = new ArrayList<>();
 
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream()))) {
-            String headerLine = reader.readLine(); // skip header
+            String headerLine = reader.readLine();
             if (headerLine == null) throw new IllegalArgumentException("Empty CSV file");
-            
+
+            String lowerHeader = headerLine.toLowerCase();
+            boolean hasApartmentCol = lowerHeader.contains("apartment");
+            boolean hasMeterCol = lowerHeader.contains("meter");
+
             String line;
             while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
                 totalRows++;
                 String[] parts = line.split(",");
+
                 if (parts.length < 3) {
                     failedRows++;
-                    errors.add(Map.of("row", totalRows, "reason", "Invalid row format"));
+                    errors.add(Map.of("row", totalRows, "reason", "Row has less than 3 columns"));
                     continue;
                 }
 
                 try {
-                    Long meterId = Long.parseLong(parts[0].trim());
-                    LocalDate readingDate = LocalDate.parse(parts[1].trim());
-                    BigDecimal reading = new BigDecimal(parts[2].trim());
+                    String parsedAptName = null;
+                    String parsedHouseNumber;
+                    String parsedMeterNumber = null;
+                    LocalDate readingDate;
+                    BigDecimal reading;
+
+                    if (parts.length >= 4 && hasApartmentCol) {
+                        parsedAptName = parts[0].trim();
+                        parsedHouseNumber = parts[1].trim();
+                        if (parts.length >= 5 && hasMeterCol) {
+                            parsedMeterNumber = parts[2].trim();
+                            readingDate = parseFlexibleDate(parts[3]);
+                            reading = new BigDecimal(parts[4].trim());
+                        } else {
+                            readingDate = parseFlexibleDate(parts[2]);
+                            reading = new BigDecimal(parts[3].trim());
+                        }
+                    } else if (parts.length >= 3) {
+                        // Could be HouseNumber, Date, Reading OR MeterId, Date, Reading
+                        String firstCol = parts[0].trim();
+                        readingDate = parseFlexibleDate(parts[1]);
+                        reading = new BigDecimal(parts[2].trim());
+
+                        if (reading.compareTo(BigDecimal.ZERO) < 0) {
+                            failedRows++;
+                            errors.add(Map.of("row", totalRows, "reason", "Reading value cannot be negative"));
+                            continue;
+                        }
+
+                        boolean isPureNumber = firstCol.matches("^\\d+$");
+                        if (isPureNumber && meterRepository.findById(Long.parseLong(firstCol)).isPresent()) {
+                            // Legacy Meter ID match
+                            WaterMeter existingMeter = meterRepository.findById(Long.parseLong(firstCol)).get();
+                            if (usageLogRepository.findByMeterIdAndReadingDate(existingMeter.getId(), readingDate).isPresent()) {
+                                failedRows++;
+                                errors.add(Map.of("row", totalRows, "reason", "Duplicate reading for meter on this date"));
+                                continue;
+                            }
+                            saveOrUpdateLog(existingMeter, readingDate, reading, user);
+                            successfulRows++;
+                            continue;
+                        } else {
+                            parsedHouseNumber = firstCol;
+                        }
+                    } else {
+                        failedRows++;
+                        errors.add(Map.of("row", totalRows, "reason", "Unsupported CSV row format"));
+                        continue;
+                    }
 
                     if (reading.compareTo(BigDecimal.ZERO) < 0) {
                         failedRows++;
-                        errors.add(Map.of("row", totalRows, "reason", "Reading cannot be negative"));
+                        errors.add(Map.of("row", totalRows, "reason", "Reading value cannot be negative"));
                         continue;
                     }
 
-                    WaterMeter meter = meterRepository.findById(meterId).orElse(null);
+                    // 1. Resolve or Auto-Create Apartment
+                    String finalAptName = (parsedAptName != null && !parsedAptName.isBlank()) ? parsedAptName : "Main Society Complex";
+                    Apartment apartment = apartmentRepository.findAll().stream()
+                            .filter(a -> a.getName().equalsIgnoreCase(finalAptName))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (apartment == null) {
+                        apartment = new Apartment(finalAptName, "Society Main Road", user);
+                        apartment = apartmentRepository.save(apartment);
+                        createdApartments++;
+                    }
+
+                    // 2. Resolve or Auto-Create Household
+                    final Apartment targetApt = apartment;
+                    String finalHouseNum = parsedHouseNumber.trim();
+                    Household household = householdRepository.findAll().stream()
+                            .filter(h -> h.getApartment() != null && h.getApartment().getId().equals(targetApt.getId())
+                                    && h.getHouseNumber().equalsIgnoreCase(finalHouseNum))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (household == null) {
+                        household = new Household(targetApt, finalHouseNum);
+                        household = householdRepository.save(household);
+                        createdHouseholds++;
+                    }
+
+                    // 3. Resolve or Auto-Create Water Meter
+                    String targetMeterNum = (parsedMeterNumber != null && !parsedMeterNumber.isBlank())
+                            ? parsedMeterNumber
+                            : "MTR-" + targetApt.getId() + "-" + finalHouseNum.replaceAll("\\s+", "");
+
+                    final Household targetHh = household;
+                    WaterMeter meter = meterRepository.findByMeterNumber(targetMeterNum).orElse(null);
                     if (meter == null) {
-                        failedRows++;
-                        errors.add(Map.of("row", totalRows, "reason", "Meter not found"));
-                        continue;
+                        List<WaterMeter> existing = meterRepository.findByHouseholdId(targetHh.getId());
+                        if (!existing.isEmpty()) {
+                            meter = existing.get(0);
+                        } else {
+                            meter = new WaterMeter(targetHh, targetMeterNum, "SMART_DIGITAL", "KL", readingDate, true);
+                            meter = meterRepository.save(meter);
+                        }
                     }
 
-                    if (usageLogRepository.findByMeterIdAndReadingDate(meterId, readingDate).isPresent()) {
+                    // 4. Save Water Usage Log with duplicate detection
+                    if (usageLogRepository.findByMeterIdAndReadingDate(meter.getId(), readingDate).isPresent()) {
                         failedRows++;
-                        errors.add(Map.of("row", totalRows, "reason", "Duplicate reading for this meter and date"));
+                        errors.add(Map.of("row", totalRows, "reason", "Duplicate reading for meter on this date"));
                         continue;
                     }
-
-                    WaterUsageLog log = new WaterUsageLog(meter, readingDate, reading, user);
-                    usageLogRepository.save(log);
+                    saveOrUpdateLog(meter, readingDate, reading, user);
                     successfulRows++;
 
                 } catch (Exception e) {
                     failedRows++;
-                    errors.add(Map.of("row", totalRows, "reason", "Invalid data type or parse error: " + e.getMessage()));
+                    errors.add(Map.of("row", totalRows, "reason", "Parse error: " + e.getMessage()));
                 }
             }
         } catch (Exception e) {
-            throw new RuntimeException("Failed to parse CSV file: " + e.getMessage());
+            throw new RuntimeException("Failed to process CSV file: " + e.getMessage());
         }
 
         Map<String, Object> result = new HashMap<>();
         result.put("totalRows", totalRows);
         result.put("successfulRows", successfulRows);
+        result.put("updatedRows", updatedRows);
+        result.put("createdApartments", createdApartments);
+        result.put("createdHouseholds", createdHouseholds);
         result.put("failedRows", failedRows);
         result.put("errors", errors);
         return result;
+    }
+
+    private boolean saveOrUpdateLog(WaterMeter meter, LocalDate date, BigDecimal reading, User user) {
+        Optional<WaterUsageLog> existingOpt = usageLogRepository.findByMeterIdAndReadingDate(meter.getId(), date);
+        if (existingOpt.isPresent()) {
+            WaterUsageLog log = existingOpt.get();
+            log.setMeterReadingKl(reading);
+            usageLogRepository.save(log);
+            return true;
+        } else {
+            WaterUsageLog log = new WaterUsageLog(meter, date, reading, user);
+            usageLogRepository.save(log);
+            return false;
+        }
     }
 }
