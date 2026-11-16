@@ -177,9 +177,14 @@ const Sidebar = () => {
           </>
         )}
 
-        <Link to="/settings" className={isActive("/settings")} style={{ marginTop: 'auto' }}>
-          <Settings size={18} /> Account Settings
-        </Link>
+        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <Link to="/home" className={isActive("/home")}>
+            <Sparkles size={18} color="#0284c7" /> Project Working Flow
+          </Link>
+          <Link to="/settings" className={isActive("/settings")}>
+            <Settings size={18} /> Account Settings
+          </Link>
+        </div>
         <button 
           className="nav-item logout" 
           style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer' }}

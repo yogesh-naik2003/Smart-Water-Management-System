@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { 
   Droplet, ArrowRight, ShieldCheck, Activity, 
   FileText, CheckCircle2, Sliders, BellRing, Sparkles, 
-  AlertTriangle, ChevronDown, Check, X, Radio, Gauge, Cpu,
+  AlertTriangle, ChevronDown, Check, X, Radio, Cpu,
   Smartphone, Building2, Waves, Zap, RefreshCw, 
-  Terminal, Search, Trophy
+  Terminal, Search, Trophy, Layers, Database, LayoutDashboard
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -13,6 +13,14 @@ export default function HomePage() {
   // 1. Interactive Simulator State
   const [simMode, setSimMode] = useState<'normal' | 'leak' | 'overuse'>('normal');
   const [simTick, setSimTick] = useState(0);
+
+  // 1B. Interactive Project Workflow Demonstrator State
+  const [demoFlat, setDemoFlat] = useState<string>('Unit B-202');
+  const [demoUsageKl, setDemoUsageKl] = useState<number>(18.5);
+  const demoTier1Limit = 15.0;
+  const demoTier1Rate = 1.50;
+  const demoTier2Rate = 2.50;
+  const demoSharedTankerCharge = 7.10;
 
   // 2. Interactive Reservoir Level State (Super Cool Live Widget!)
   const [reservoirCapacity, setReservoirCapacity] = useState(78); // percentage
@@ -279,11 +287,11 @@ export default function HomePage() {
         </Link>
 
         <div className="home-nav-links">
-          <a href="#pipeline" className="home-nav-link">Architecture</a>
-          <a href="#simulator" className="home-nav-link">Hardware Simulator</a>
+          <a href="#workflow" className="home-nav-link">How It Works</a>
+          <a href="#billing-demo" className="home-nav-link">Billing Engine Demo</a>
+          <a href="#modules" className="home-nav-link">Core Modules</a>
           <a href="#dualview" className="home-nav-link">Resident vs Admin</a>
-          <a href="#features" className="home-nav-link">Platform</a>
-          <a href="#calculator" className="home-nav-link">ROI Calculator</a>
+          <a href="#simulator" className="home-nav-link">Hardware Simulator</a>
           <a href="#faq" className="home-nav-link">FAQ</a>
         </div>
 
@@ -406,7 +414,7 @@ export default function HomePage() {
         )}
       </AnimatePresence>
 
-      {/* 3. HERO SECTION WITH AMBIENT PARTICLES & GLOWING HUD */}
+      {/* 3. HERO SECTION WITH PROJECT STATEMENT & ARCHITECTURE */}
       <header className="home-hero">
         <motion.div 
           initial={{ opacity: 0, y: 25 }} 
@@ -416,43 +424,46 @@ export default function HomePage() {
         >
           <div className="hero-badge">
             <Sparkles size={15} color="#38bdf8" />
-            <span>Smart Water Intelligence Operating System</span>
+            <span>Smart Water Usage Monitoring & Automated Billing Platform</span>
           </div>
 
           <h1 className="hero-title">
-            The Digital Operating System for <span className="hero-highlight">Residential Water Networks</span>
+            Automated Water Monitoring & <span className="hero-highlight">Fair Tiered Billing</span> for Apartment Communities
           </h1>
 
           <p className="hero-subtitle">
-            Say goodbye to disputed maintenance fees and undetected pipe bursts. AquaTrack integrates ultrasonic IoT metering, sub-15 minute leak alarms, fair progressive tariffs, and instant PDF billing into an automated cloud platform.
+            Residential water wastage is a critical urban concern. AquaTrack provides a complete full-stack platform built with Spring Boot and React.js to monitor individual household consumption, allocate shared bulk water tanker costs fairly, flag leak anomalies in sub-15 minutes, and issue itemized PDF invoices.
           </p>
 
-          <div className="hero-actions">
-            <Link to="/dashboard" className="btn-glow" style={{ fontSize: '1.05rem', padding: '1rem 2.25rem' }}>
-              Launch Live Platform <ArrowRight size={18} />
+          <div className="hero-actions" style={{ flexWrap: 'wrap', gap: '1rem' }}>
+            <Link to="/resident-dashboard" className="btn-glow" style={{ fontSize: '1rem', padding: '0.9rem 2rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Smartphone size={18} /> Open Resident Portal
             </Link>
-            <a href="#simulator" className="btn-glass" style={{ fontSize: '1.05rem', padding: '1rem 2rem' }}>
-              <Gauge size={18} color="#38bdf8" /> Test Hardware Simulator
+            <Link to="/admin-panel" className="btn-glass" style={{ fontSize: '1rem', padding: '0.9rem 2rem', borderColor: 'rgba(56, 189, 248, 0.4)', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Building2 size={18} color="#38bdf8" /> Admin Operations Cockpit
+            </Link>
+            <a href="#workflow" className="btn-glass" style={{ fontSize: '1rem', padding: '0.9rem 1.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Layers size={18} color="#10b981" /> How Platform Works
             </a>
           </div>
 
           {/* Key Metrics Counter Strip */}
           <div style={{ display: 'flex', gap: '3rem', marginTop: '3.5rem', borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '2rem', flexWrap: 'wrap' }}>
             <div>
-              <div style={{ fontSize: '2rem', fontWeight: 850, color: '#38bdf8', letterSpacing: '-0.02em' }}>99.8%</div>
-              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Solid-State Ultrasonic Accuracy</div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 850, color: '#38bdf8', letterSpacing: '-0.02em' }}>Tiered Tariffs</div>
+              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Configurable 0-15 kL Base Quota</div>
             </div>
             <div>
-              <div style={{ fontSize: '2rem', fontWeight: 850, color: '#818cf8', letterSpacing: '-0.02em' }}>32.4%</div>
-              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Average Community Conservation</div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 850, color: '#818cf8', letterSpacing: '-0.02em' }}>Prorated Apportionment</div>
+              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Shared Tanker & Common Area Costs</div>
             </div>
             <div>
-              <div style={{ fontSize: '2rem', fontWeight: 850, color: '#10b981', letterSpacing: '-0.02em' }}>&lt; 15 mins</div>
-              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Burst & Concealed Leak Alarms</div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 850, color: '#10b981', letterSpacing: '-0.02em' }}>&gt; 2σ Anomaly Alarms</div>
+              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Statistical Leak & Burst Detection</div>
             </div>
             <div>
-              <div style={{ fontSize: '2rem', fontWeight: 850, color: '#f59e0b', letterSpacing: '-0.02em' }}>Zero</div>
-              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Disputed Maintenance Bills</div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 850, color: '#f59e0b', letterSpacing: '-0.02em' }}>1-Click PDF Invoicing</div>
+              <div style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Apache PDFBox Rendered Statements</div>
             </div>
           </div>
         </motion.div>
@@ -484,13 +495,348 @@ export default function HomePage() {
         </motion.div>
       </header>
 
-      {/* 4. INTERACTIVE HYDRAULIC PIPELINE ARCHITECTURE (SUPER COOL FEATURE) */}
+      {/* NEW: SECTION 3B - 5-STEP END-TO-END WORKFLOW OF PROJECT */}
+      <section id="workflow" className="home-section" style={{ paddingTop: '2.5rem' }}>
+        <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 3rem' }}>
+          <span className="section-tag">System Architecture & Operations</span>
+          <h2 className="section-heading">How the Platform Works: End-to-End Workflow</h2>
+          <p className="section-desc" style={{ margin: '0 auto' }}>
+            A fully synchronized pipeline connecting manual & CSV meter ingestion, automated tiered tariff calculations, shared bulk purchase distribution, anomaly detection, and resident PDF billing.
+          </p>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+          {/* Step 1 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#0284c7', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', marginBottom: '1rem' }}>
+              1
+            </div>
+            <h4 style={{ color: 'white', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Flat & Meter Ingestion</h4>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>
+              Admin onboards apartments and households manually or bulk uploads weekly/monthly CSV readings. System auto-provisions smart meters and verifies duplicate logs.
+            </p>
+            <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: '#38bdf8', fontWeight: 600 }}>
+              Module: Meter Ingestion REST API
+            </div>
+          </div>
+
+          {/* Step 2 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(99, 102, 241, 0.25)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#6366f1', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', marginBottom: '1rem' }}>
+              2
+            </div>
+            <h4 style={{ color: 'white', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Tiered Tariff Engine</h4>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>
+              Calculates per-household metered volume against configurable quotas (0–15 kL base @ $1.50/kL, &gt;15 kL @ $2.50/kL) to encourage conservation and discourage water waste.
+            </p>
+            <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: '#818cf8', fontWeight: 600 }}>
+              Module: Tiered Tariff Engine
+            </div>
+          </div>
+
+          {/* Step 3 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#d97706', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', marginBottom: '1rem' }}>
+              3
+            </div>
+            <h4 style={{ color: 'white', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Bulk Cost Distribution</h4>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>
+              Tracks bulk municipal supply and tanker deliveries, apportioning common area water (pool, garden, lobby) across flats proportionally by square footage or occupancy.
+            </p>
+            <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: '#f59e0b', fontWeight: 600 }}>
+              Module: Proportional Cost Apportionment
+            </div>
+          </div>
+
+          {/* Step 4 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#dc2626', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', marginBottom: '1rem' }}>
+              4
+            </div>
+            <h4 style={{ color: 'white', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>AI Anomaly & Leak Alarms</h4>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>
+              Spring Boot @Scheduled background worker scans usage patterns. Readings exceeding 2 standard deviations (&gt; 2σ above 30-day average) trigger immediate leak alarms.
+            </p>
+            <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: '#ef4444', fontWeight: 600 }}>
+              Module: Alert & Anomaly Engine
+            </div>
+          </div>
+
+          {/* Step 5 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.75)', border: '1px solid rgba(16, 185, 129, 0.25)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
+            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#059669', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.9rem', marginBottom: '1rem' }}>
+              5
+            </div>
+            <h4 style={{ color: 'white', fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Cycle Closure & PDF Bills</h4>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, margin: 0 }}>
+              Admin finalizes billing cycle with 1 click; system generates itemized PDF invoices using Apache PDFBox, dispatches transactional emails, and syncs resident dashboards.
+            </p>
+            <div style={{ marginTop: '1rem', fontSize: '0.75rem', color: '#10b981', fontWeight: 600 }}>
+              Module: Invoice & PDF Generator
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* NEW: SECTION 3C - LIVE INTERACTIVE BILLING & WORKFLOW DEMONSTRATOR */}
+      <section id="billing-demo" className="home-section" style={{ paddingTop: '2rem' }}>
+        <div className="simulator-box" style={{ background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.9) 100%)', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+          <div style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto 2.5rem' }}>
+            <span className="section-tag">Interactive Calculation Engine</span>
+            <h2 style={{ fontSize: '2.3rem', fontWeight: 850, color: 'white', letterSpacing: '-0.02em' }}>
+              Live Project Workflow & Billing Demonstrator
+            </h2>
+            <p style={{ color: '#94a3b8', fontSize: '1.05rem', marginTop: '0.5rem' }}>
+              Experience how the tiered tariff engine, bulk tanker cost apportionment, and statistical leak diagnostics calculate real household bills in real-time.
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: '2.5rem', alignItems: 'center' }}>
+            {/* Left Controls */}
+            <div>
+              {/* Select Flat */}
+              <div style={{ marginBottom: '1.75rem' }}>
+                <label style={{ display: 'block', color: '#cbd5e1', fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+                  Select Sample Household / Flat
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  {['Unit A-101', 'Unit B-202', 'Unit D-401'].map(flat => (
+                    <button
+                      key={flat}
+                      onClick={() => {
+                        setDemoFlat(flat);
+                        if (flat === 'Unit A-101') setDemoUsageKl(14.2);
+                        else if (flat === 'Unit B-202') setDemoUsageKl(28.4);
+                        else setDemoUsageKl(34.0);
+                      }}
+                      className="sim-btn"
+                      style={{ 
+                        flex: 1, 
+                        background: demoFlat === flat ? '#0284c7' : 'rgba(255,255,255,0.06)',
+                        color: demoFlat === flat ? 'white' : '#cbd5e1',
+                        border: demoFlat === flat ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)' 
+                      }}
+                    >
+                      {flat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Slider for Metered Usage */}
+              <div style={{ marginBottom: '1.75rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <label style={{ color: '#cbd5e1', fontSize: '0.9rem', fontWeight: 700 }}>
+                    Monthly Meter Reading Consumption:
+                  </label>
+                  <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '1.25rem' }}>
+                    {demoUsageKl.toFixed(1)} kL ({Math.round(demoUsageKl * 1000).toLocaleString()} Liters)
+                  </span>
+                </div>
+                <input 
+                  type="range" 
+                  min="5" 
+                  max="40" 
+                  step="0.5" 
+                  value={demoUsageKl} 
+                  onChange={e => setDemoUsageKl(parseFloat(e.target.value))}
+                  style={{ width: '100%', accentColor: '#38bdf8', height: 8, cursor: 'pointer' }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+                  <span>5 kL (Low Consumer)</span>
+                  <span>15 kL (Tier 1 Limit)</span>
+                  <span>40 kL (High Spiker)</span>
+                </div>
+              </div>
+
+              {/* Tier 1 vs Tier 2 Progress Meter */}
+              <div style={{ background: 'rgba(0,0,0,0.3)', padding: '1rem', borderRadius: '0.75rem', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.4rem' }}>
+                  <span>Tier 1 Base Allocation ({demoTier1Limit} kL @ ${demoTier1Rate.toFixed(2)}/kL)</span>
+                  <span style={{ fontWeight: 700, color: demoUsageKl <= demoTier1Limit ? '#10b981' : '#f59e0b' }}>
+                    {Math.min(100, Math.round((demoUsageKl / demoTier1Limit) * 100))}% of Quota
+                  </span>
+                </div>
+                <div style={{ width: '100%', height: 8, background: 'rgba(255,255,255,0.1)', borderRadius: 4, overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.min(100, (demoUsageKl / demoTier1Limit) * 100)}%`, height: '100%', background: demoUsageKl > demoTier1Limit ? '#f59e0b' : '#10b981' }}></div>
+                </div>
+                {demoUsageKl > demoTier1Limit && (
+                  <div style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: '0.4rem', fontWeight: 600 }}>
+                    +{(demoUsageKl - demoTier1Limit).toFixed(1)} kL billed at Tier 2 penalty rate (${demoTier2Rate.toFixed(2)}/kL)
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Live Itemized Bill Calculation Breakdown */}
+            <div style={{ background: 'rgba(15, 23, 42, 0.95)', padding: '2rem', borderRadius: '1.25rem', border: '1px solid rgba(56, 189, 248, 0.35)', boxShadow: '0 15px 35px rgba(0,0,0,0.5)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
+                <span style={{ fontSize: '0.8rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Automated Invoice Preview
+                </span>
+                <span style={{ fontSize: '0.75rem', background: '#ecfdf5', color: '#047857', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
+                  {demoFlat}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.88rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#cbd5e1' }}>
+                  <span>Tier 1 Base ({Math.min(demoUsageKl, demoTier1Limit).toFixed(1)} kL × ${demoTier1Rate.toFixed(2)})</span>
+                  <span style={{ fontWeight: 700, color: 'white' }}>${(Math.min(demoUsageKl, demoTier1Limit) * demoTier1Rate).toFixed(2)}</span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#cbd5e1' }}>
+                  <span>Tier 2 Surcharge ({Math.max(0, demoUsageKl - demoTier1Limit).toFixed(1)} kL × ${demoTier2Rate.toFixed(2)})</span>
+                  <span style={{ fontWeight: 700, color: demoUsageKl > demoTier1Limit ? '#f59e0b' : 'white' }}>
+                    ${(Math.max(0, demoUsageKl - demoTier1Limit) * demoTier2Rate).toFixed(2)}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#cbd5e1' }}>
+                  <span>Shared Bulk Tanker Apportionment (1,200 sq ft)</span>
+                  <span style={{ fontWeight: 700, color: 'white' }}>${demoSharedTankerCharge.toFixed(2)}</span>
+                </div>
+
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 700, color: 'white', fontSize: '1rem' }}>Total Calculated Bill:</span>
+                  <span style={{ fontWeight: 850, color: '#38bdf8', fontSize: '1.75rem' }}>
+                    ${((Math.min(demoUsageKl, demoTier1Limit) * demoTier1Rate) + (Math.max(0, demoUsageKl - demoTier1Limit) * demoTier2Rate) + demoSharedTankerCharge).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Dynamic Anomaly Flag Status */}
+              <div style={{ marginTop: '1.25rem', padding: '0.75rem', borderRadius: '8px', background: demoUsageKl > 25 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)', border: `1px solid ${demoUsageKl > 25 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(16, 185, 129, 0.35)'}` }}>
+                {demoUsageKl > 25 ? (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: '#fca5a5', fontSize: '0.8rem', lineHeight: 1.4 }}>
+                    <AlertTriangle size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span><strong>POTENTIAL LEAK ALARM:</strong> Usage ({demoUsageKl.toFixed(1)} kL) is &gt; 2σ standard deviations above 30-day household average (14.2 kL). Background engine dispatches email alert.</span>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#86efac', fontSize: '0.8rem' }}>
+                    <CheckCircle2 size={16} color="#10b981" />
+                    <span><strong>NOMINAL PROFILE:</strong> Consumption consistent with peer benchmarks. Zero pipe burst anomalies detected.</span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem' }}>
+                <Link to="/resident-dashboard" className="btn-glow" style={{ flex: 1, fontSize: '0.82rem', padding: '0.55rem', textAlign: 'center', textDecoration: 'none' }}>
+                  View in Resident Portal
+                </Link>
+                <Link to="/admin-panel" className="btn-glass" style={{ flex: 1, fontSize: '0.82rem', padding: '0.55rem', textAlign: 'center', textDecoration: 'none' }}>
+                  Admin CSV Ingestion
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* NEW: SECTION 3D - THE 4 CORE MILESTONE MODULES */}
+      <section id="modules" className="home-section" style={{ paddingTop: '2.5rem' }}>
+        <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 3rem' }}>
+          <span className="section-tag">Curriculum & Architecture Implementation</span>
+          <h2 className="section-heading">4 Core Implementation Modules</h2>
+          <p className="section-desc" style={{ margin: '0 auto' }}>
+            Built systematically across the 8-week engineering lifecycle from PostgreSQL schema and Spring Security to reactive dashboards and automated transactional email dispatch.
+          </p>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '1.5rem' }}>
+          {/* Module 1 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '1.25rem', padding: '1.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div style={{ background: 'rgba(56, 189, 248, 0.15)', padding: '0.5rem', borderRadius: '0.5rem', color: '#38bdf8' }}>
+                <Database size={20} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.7rem', color: '#38bdf8', fontWeight: 700, textTransform: 'uppercase' }}>Weeks 1-2 • Module 1</span>
+                <h4 style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Schema & Usage Ingestion</h4>
+              </div>
+            </div>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              PostgreSQL relational schema with Flyway migrations. Spring Security 6 JWT authentication with Role-Based Access Control (Admin/Resident). Manual daily meter logging and weekly/monthly CSV ingestion with duplicate validation.
+            </p>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              {['Spring Boot 3', 'PostgreSQL 16', 'Flyway', 'Spring Security 6', 'JWT', 'Bean Validation'].map(t => (
+                <span key={t} style={{ fontSize: '0.7rem', background: 'rgba(255,255,255,0.06)', padding: '2px 7px', borderRadius: '4px', color: '#cbd5e1' }}>{t}</span>
+              ))}
+            </div>
+          </div>
+
+          {/* Module 2 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '1.25rem', padding: '1.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div style={{ background: 'rgba(99, 102, 241, 0.15)', padding: '0.5rem', borderRadius: '0.5rem', color: '#818cf8' }}>
+                <Sliders size={20} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.7rem', color: '#818cf8', fontWeight: 700, textTransform: 'uppercase' }}>Weeks 3-4 • Module 2</span>
+                <h4 style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Billing & Alert Engines</h4>
+              </div>
+            </div>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              Tiered tariff engine calculating progressive water charges based on actual consumption. Bulk tanker tracking and proportional shared-area cost apportionment. Automated @Scheduled statistical leak detector (&gt;2σ alarms).
+            </p>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              {['Tiered Tariffs', 'Tanker Apportionment', '@Scheduled Tasks', 'Statistical 2σ Alarms', 'Billing Cycles'].map(t => (
+                <span key={t} style={{ fontSize: '0.7rem', background: 'rgba(255,255,255,0.06)', padding: '2px 7px', borderRadius: '4px', color: '#cbd5e1' }}>{t}</span>
+              ))}
+            </div>
+          </div>
+
+          {/* Module 3 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '1.25rem', padding: '1.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '0.5rem', borderRadius: '0.5rem', color: '#10b981' }}>
+                <LayoutDashboard size={20} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700, textTransform: 'uppercase' }}>Weeks 5-6 • Module 3</span>
+                <h4 style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>React UI & PDF Invoices</h4>
+              </div>
+            </div>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              React.js resident portal with live flat selector, Recharts daily/monthly trend graphs, peer benchmarking, and water-saving feeds. Admin panel with comparative usage charts and downloadable PDF invoice generation via Apache PDFBox.
+            </p>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              {['React 18', 'Recharts', 'Apache PDFBox', 'Peer Benchmarks', 'CSV Upload UI', 'Framer Motion'].map(t => (
+                <span key={t} style={{ fontSize: '0.7rem', background: 'rgba(255,255,255,0.06)', padding: '2px 7px', borderRadius: '4px', color: '#cbd5e1' }}>{t}</span>
+              ))}
+            </div>
+          </div>
+
+          {/* Module 4 */}
+          <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '1.25rem', padding: '1.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div style={{ background: 'rgba(245, 158, 11, 0.15)', padding: '0.5rem', borderRadius: '0.5rem', color: '#f59e0b' }}>
+                <ShieldCheck size={20} />
+              </div>
+              <div>
+                <span style={{ fontSize: '0.7rem', color: '#f59e0b', fontWeight: 700, textTransform: 'uppercase' }}>Weeks 7-8 • Module 4</span>
+                <h4 style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Integration & Tuning</h4>
+              </div>
+            </div>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              End-to-end integration across usage logging, billing engine, and React UI. 52 comprehensive unit and MockMvc integration tests. SWR client caching, JOIN FETCH query optimization, and gzip response compression for high performance.
+            </p>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              {['JUnit 5 & Mockito', 'MockMvc', 'HikariCP Tuning', 'SWR Caching', 'JOIN FETCH', 'Gzip Compression'].map(t => (
+                <span key={t} style={{ fontSize: '0.7rem', background: 'rgba(255,255,255,0.06)', padding: '2px 7px', borderRadius: '4px', color: '#cbd5e1' }}>{t}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. INTERACTIVE HYDRAULIC PIPELINE ARCHITECTURE */}
       <section id="pipeline" className="home-section" style={{ paddingTop: '1rem' }}>
         <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 3rem' }}>
           <span className="section-tag">Enterprise Architecture</span>
-          <h2 className="section-heading">How AquaTrack Solves Shared Water End-to-End</h2>
+          <h2 className="section-heading">Cyber-Physical Plumbing Architecture</h2>
           <p className="section-desc" style={{ margin: '0 auto' }}>
-            A fully synchronized cyber-physical pipeline connecting physical plumbing, digital smart telemetry, and automated financial accounting.
+            A synchronized architecture connecting physical plumbing, digital smart telemetry, and automated financial accounting.
           </p>
         </div>
 
