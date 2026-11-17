@@ -19,9 +19,10 @@ public class ResidentDashboardController {
     public ResidentDashboardResponse getResidentDashboard(
             @RequestParam(value = "householdId", required = false) Long householdId,
             @RequestParam(value = "houseNumber", required = false) String houseNumber,
+            @RequestParam(value = "month", required = false) String month,
             Authentication authentication
     ) {
         String userEmail = authentication != null ? authentication.getName() : null;
-        return residentDashboardService.getDashboardForResident(userEmail, householdId, houseNumber);
+        return residentDashboardService.getDashboardForResident(userEmail, householdId, houseNumber, month);
     }
 }

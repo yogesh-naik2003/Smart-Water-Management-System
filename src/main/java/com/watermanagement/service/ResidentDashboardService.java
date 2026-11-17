@@ -13,8 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,6 +56,10 @@ public class ResidentDashboardService {
     }
 
     public ResidentDashboardResponse getDashboardForResident(String userEmail, Long householdId, String houseNumber) {
+        return getDashboardForResident(userEmail, householdId, houseNumber, null);
+    }
+
+    public ResidentDashboardResponse getDashboardForResident(String userEmail, Long householdId, String houseNumber, String month) {
         // 1. Resolve Target Household
         Household household = null;
 
@@ -112,83 +120,144 @@ public class ResidentDashboardService {
                 .sorted(Comparator.comparing(WaterUsageLog::getReadingDate))
                 .collect(Collectors.toList());
 
-        // 4. Current Month Consumption
+        // 4. Resolve Selected Target Year & Month
         LocalDate now = LocalDate.now();
-        BigDecimal currentMonthUsage = householdLogs.stream()
-                .filter(l -> l.getReadingDate().getYear() == now.getYear() && l.getReadingDate().getMonth() == now.getMonth())
+        LocalDate targetDate = parseMonthString(month, now);
+        int targetYear = targetDate.getYear();
+        int targetMonth = targetDate.getMonthValue();
+        String selectedMonthDisplay = targetDate.format(DateTimeFormatter.ofPattern("MMMM yyyy"));
+
+        // Build dynamically available months list for resident filter
+        List<String> availableMonths = buildAvailableMonths(allApartmentLogs, now);
+
+        // 5. Month Water Consumption: Default 0 unless admin logged readings for this month!
+        List<WaterUsageLog> selectedMonthLogs = householdLogs.stream()
+                .filter(l -> l.getReadingDate().getYear() == targetYear && l.getReadingDate().getMonthValue() == targetMonth)
+                .sorted(Comparator.comparing(WaterUsageLog::getReadingDate))
+                .collect(Collectors.toList());
+
+        BigDecimal currentMonthUsage = selectedMonthLogs.stream()
                 .map(WaterUsageLog::getMeterReadingKl)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
 
-        // If no records for current month yet, take latest sum or average
-        if (currentMonthUsage.compareTo(BigDecimal.ZERO) == 0 && !householdLogs.isEmpty()) {
-            currentMonthUsage = householdLogs.stream()
-                    .map(WaterUsageLog::getMeterReadingKl)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-        }
-        if (currentMonthUsage.compareTo(BigDecimal.ZERO) == 0) {
-            currentMonthUsage = new BigDecimal("14.20"); // default baseline
-        }
+        boolean hasAdminUpdated = !selectedMonthLogs.isEmpty() && currentMonthUsage.compareTo(BigDecimal.ZERO) > 0;
+        int readingsCount = selectedMonthLogs.size();
 
-        // 5. Tariff Plans & Limits
+        // 6. Tariff Plans & Tier Limits
         Optional<TariffPlan> tariffOpt = tariffPlanRepository.findFirstByApartmentIdOrderByIdDesc(apartmentId);
         BigDecimal tier1Limit = tariffOpt.map(TariffPlan::getTier1LimitKl).orElse(new BigDecimal("15.00"));
         BigDecimal baseRate = tariffOpt.map(TariffPlan::getRatePerKl).orElse(new BigDecimal("1.50"));
         BigDecimal tier2Rate = tariffOpt.map(TariffPlan::getTier2RatePerKl).orElse(new BigDecimal("2.50"));
 
-        int percentOfTier = tier1Limit.compareTo(BigDecimal.ZERO) > 0
-                ? currentMonthUsage.divide(tier1Limit, 2, RoundingMode.HALF_UP).multiply(new BigDecimal(100)).intValue()
-                : 90;
+        // 7. Month Money / Bill Calculation: Default 0.00 unless admin updated readings or finalized bill!
+        BigDecimal baseCharge = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal sharedCharge = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal estimatedBill = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        int percentOfTier = 0;
 
-        // Estimated Bill Calculation
-        BigDecimal baseCharge;
-        if (currentMonthUsage.compareTo(tier1Limit) <= 0) {
-            baseCharge = currentMonthUsage.multiply(baseRate).setScale(2, RoundingMode.HALF_UP);
-        } else {
-            BigDecimal tier1Charge = tier1Limit.multiply(baseRate);
-            BigDecimal excess = currentMonthUsage.subtract(tier1Limit);
-            BigDecimal tier2Charge = excess.multiply(tier2Rate);
-            baseCharge = tier1Charge.add(tier2Charge).setScale(2, RoundingMode.HALF_UP);
+        // Check if an invoice is finalized for this household in this target month/cycle
+        List<Invoice> allHouseholdInvoices = invoiceRepository.findAllWithDetails().stream()
+                .filter(i -> i.getHousehold() != null && i.getHousehold().getId().equals(targetHousehold.getId()))
+                .collect(Collectors.toList());
+
+        Optional<Invoice> matchingInvoice = allHouseholdInvoices.stream()
+                .filter(inv -> {
+                    if (inv.getBillingCycle() != null) {
+                        BillingCycle bc = inv.getBillingCycle();
+                        if (bc.getName() != null) {
+                            String cycleName = bc.getName().toLowerCase();
+                            String mName = targetDate.getMonth().name().toLowerCase();
+                            String mShort = mName.substring(0, 3);
+                            boolean matchesMonth = cycleName.contains(mName) || cycleName.contains(mShort);
+                            boolean matchesYear = cycleName.contains(String.valueOf(targetYear));
+                            if (matchesMonth && matchesYear) return true;
+                        }
+                        if (bc.getStartDate() != null && bc.getStartDate().getYear() == targetYear && bc.getStartDate().getMonthValue() == targetMonth) {
+                            return true;
+                        }
+                        if (bc.getEndDate() != null && bc.getEndDate().getYear() == targetYear && bc.getEndDate().getMonthValue() == targetMonth) {
+                            return true;
+                        }
+                        return false;
+                    }
+                    return inv.getCreatedAt() != null && inv.getCreatedAt().getYear() == targetYear && inv.getCreatedAt().getMonthValue() == targetMonth;
+                })
+                .findFirst();
+
+        if (matchingInvoice.isPresent()) {
+            Invoice inv = matchingInvoice.get();
+            baseCharge = inv.getBaseCharge();
+            sharedCharge = inv.getSharedAreaCharge();
+            estimatedBill = inv.getTotalAmount();
+            if (currentMonthUsage.compareTo(BigDecimal.ZERO) == 0 && inv.getMeteredConsumptionKl() != null) {
+                currentMonthUsage = inv.getMeteredConsumptionKl();
+            }
+            hasAdminUpdated = true;
+        } else if (hasAdminUpdated) {
+            // Admin has updated meter readings for this month: compute real tiered bill
+            if (currentMonthUsage.compareTo(tier1Limit) <= 0) {
+                baseCharge = currentMonthUsage.multiply(baseRate).setScale(2, RoundingMode.HALF_UP);
+            } else {
+                BigDecimal tier1Charge = tier1Limit.multiply(baseRate);
+                BigDecimal excess = currentMonthUsage.subtract(tier1Limit);
+                BigDecimal tier2Charge = excess.multiply(tier2Rate);
+                baseCharge = tier1Charge.add(tier2Charge).setScale(2, RoundingMode.HALF_UP);
+            }
+            // If apartment has shared water charges configured
+            sharedCharge = new BigDecimal("7.10"); // common utility share
+            estimatedBill = baseCharge.add(sharedCharge).setScale(2, RoundingMode.HALF_UP);
         }
-        BigDecimal sharedCharge = new BigDecimal("7.10"); // tanker/common area share
-        BigDecimal estimatedBill = baseCharge.add(sharedCharge);
 
-        // 6. Peer Ranking Calculation
+        if (hasAdminUpdated && tier1Limit.compareTo(BigDecimal.ZERO) > 0) {
+            percentOfTier = currentMonthUsage.divide(tier1Limit, 2, RoundingMode.HALF_UP)
+                    .multiply(new BigDecimal(100)).intValue();
+        }
+
+        // 8. Peer Ranking Calculation (Strictly for this target month if data exists, else apartment overall)
         Map<Long, BigDecimal> householdTotals = allApartmentLogs.stream()
+                .filter(l -> l.getReadingDate().getYear() == targetYear && l.getReadingDate().getMonthValue() == targetMonth)
                 .collect(Collectors.groupingBy(
                         l -> l.getMeter().getHousehold().getId(),
                         Collectors.reducing(BigDecimal.ZERO, WaterUsageLog::getMeterReadingKl, BigDecimal::add)
                 ));
 
-        List<Map.Entry<Long, BigDecimal>> sortedRanks = householdTotals.entrySet().stream()
-                .sorted(Map.Entry.comparingByValue())
-                .collect(Collectors.toList());
+        String peerRank;
+        if (!householdTotals.isEmpty() && householdTotals.containsKey(targetHousehold.getId())) {
+            List<Map.Entry<Long, BigDecimal>> sortedRanks = householdTotals.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue())
+                    .collect(Collectors.toList());
 
-        int rank = 1;
-        int totalHouseholdsCount = Math.max(1, householdTotals.size());
-        for (int i = 0; i < sortedRanks.size(); i++) {
-            if (sortedRanks.get(i).getKey().equals(household.getId())) {
-                rank = i + 1;
-                break;
+            int rank = 1;
+            for (int i = 0; i < sortedRanks.size(); i++) {
+                if (sortedRanks.get(i).getKey().equals(targetHousehold.getId())) {
+                    rank = i + 1;
+                    break;
+                }
             }
+            peerRank = "#" + rank + " / " + householdTotals.size();
+        } else {
+            peerRank = hasAdminUpdated ? "#1 / 1" : "Awaiting Data";
         }
-        String peerRank = "#" + rank + " / " + totalHouseholdsCount;
 
-        // 7. Active Billing Cycle
-        List<BillingCycle> cycles = billingCycleRepository.findByApartmentId(apartmentId);
-        String activeBillingCycleName = cycles.isEmpty() ? "Current Billing Cycle" : cycles.get(cycles.size() - 1).getName();
-        String cycleClosingText = "Cycle closes in 4 days (" + now.withDayOfMonth(now.lengthOfMonth()).format(DateTimeFormatter.ofPattern("dd MMM yyyy")) + ")";
+        // 9. Active Billing Cycle Details
+        String activeBillingCycleName = selectedMonthDisplay;
+        String cycleClosingText;
+        if (hasAdminUpdated) {
+            cycleClosingText = "Updated by Admin: " + readingsCount + " readings recorded (" + currentMonthUsage + " kL logged)";
+        } else {
+            cycleClosingText = "Default: 0.00 kL & ₹0.00 (Pending meter readings update by Admin)";
+        }
 
-        // 8. Daily / Weekly Trend Points
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("dd MMM");
+        // 10. Daily / Interval Trend for Chosen Month
+        DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("dd MMM");
         List<DailyTrendPoint> dailyTrendData = new ArrayList<>();
-
-        if (!householdLogs.isEmpty()) {
-            // Group by reading date
-            Map<LocalDate, BigDecimal> dailyUsage = householdLogs.stream()
+        if (!selectedMonthLogs.isEmpty()) {
+            Map<LocalDate, BigDecimal> dailyUsage = selectedMonthLogs.stream()
                     .collect(Collectors.toMap(WaterUsageLog::getReadingDate, WaterUsageLog::getMeterReadingKl, (v1, v2) -> v2, TreeMap::new));
 
-            // Building average for each date
             Map<LocalDate, List<BigDecimal>> allDailyReadings = allApartmentLogs.stream()
+                    .filter(l -> l.getReadingDate().getYear() == targetYear && l.getReadingDate().getMonthValue() == targetMonth)
                     .collect(Collectors.groupingBy(WaterUsageLog::getReadingDate, Collectors.mapping(WaterUsageLog::getMeterReadingKl, Collectors.toList())));
 
             for (Map.Entry<LocalDate, BigDecimal> entry : dailyUsage.entrySet()) {
@@ -197,49 +266,57 @@ public class ResidentDashboardService {
                 List<BigDecimal> bldVals = allDailyReadings.getOrDefault(date, List.of(usage));
                 BigDecimal bldAvg = bldVals.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                         .divide(BigDecimal.valueOf(bldVals.size()), 2, RoundingMode.HALF_UP);
-                dailyTrendData.add(new DailyTrendPoint(date.format(df), usage, bldAvg));
+                dailyTrendData.add(new DailyTrendPoint(date.format(dayFmt), usage, bldAvg));
             }
         }
 
-        // Fallback default trend if logs count is less than 3
-        if (dailyTrendData.size() < 3) {
-            dailyTrendData.clear();
-            dailyTrendData.add(new DailyTrendPoint("Week 1", currentMonthUsage.multiply(new BigDecimal("0.24")).setScale(2, RoundingMode.HALF_UP), new BigDecimal("3.50")));
-            dailyTrendData.add(new DailyTrendPoint("Week 2", currentMonthUsage.multiply(new BigDecimal("0.26")).setScale(2, RoundingMode.HALF_UP), new BigDecimal("3.80")));
-            dailyTrendData.add(new DailyTrendPoint("Week 3", currentMonthUsage.multiply(new BigDecimal("0.25")).setScale(2, RoundingMode.HALF_UP), new BigDecimal("3.65")));
-            dailyTrendData.add(new DailyTrendPoint("Week 4", currentMonthUsage.multiply(new BigDecimal("0.25")).setScale(2, RoundingMode.HALF_UP), new BigDecimal("3.75")));
-        }
-
-        // 9. Monthly Trend Points
-        DateTimeFormatter monthFmt = DateTimeFormatter.ofPattern("MMM");
+        // 11. Real Monthly History (Past 6 Months up to Target Month - Default 0 when unrecorded)
         List<MonthlyTrendPoint> monthlyTrendData = new ArrayList<>();
-        Map<String, BigDecimal> monthMap = new LinkedHashMap<>();
-        monthMap.put("May", new BigDecimal("16.20"));
-        monthMap.put("Jun", new BigDecimal("15.80"));
-        monthMap.put("Jul", new BigDecimal("14.90"));
-        monthMap.put("Aug", new BigDecimal("15.10"));
-        monthMap.put("Sep", new BigDecimal("14.50"));
-        monthMap.put("Oct", currentMonthUsage);
+        DateTimeFormatter monthShortFmt = DateTimeFormatter.ofPattern("MMM");
+        for (int i = 5; i >= 0; i--) {
+            LocalDate mDate = targetDate.minusMonths(i);
+            int y = mDate.getYear();
+            int m = mDate.getMonthValue();
+            String mLabel = mDate.format(monthShortFmt);
 
-        for (Map.Entry<String, BigDecimal> me : monthMap.entrySet()) {
-            BigDecimal benchmark = me.getValue().multiply(new BigDecimal("1.25")).setScale(2, RoundingMode.HALF_UP);
-            monthlyTrendData.add(new MonthlyTrendPoint(me.getKey(), me.getValue(), benchmark));
+            BigDecimal mUsage = householdLogs.stream()
+                    .filter(l -> l.getReadingDate().getYear() == y && l.getReadingDate().getMonthValue() == m)
+                    .map(WaterUsageLog::getMeterReadingKl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .setScale(2, RoundingMode.HALF_UP);
+
+            List<BigDecimal> aptReadings = allApartmentLogs.stream()
+                    .filter(l -> l.getReadingDate().getYear() == y && l.getReadingDate().getMonthValue() == m)
+                    .map(WaterUsageLog::getMeterReadingKl)
+                    .collect(Collectors.toList());
+
+            BigDecimal aptAvg = aptReadings.isEmpty() ? BigDecimal.ZERO
+                    : aptReadings.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .divide(BigDecimal.valueOf(aptReadings.size()), 2, RoundingMode.HALF_UP);
+
+            monthlyTrendData.add(new MonthlyTrendPoint(mLabel, mUsage, aptAvg));
         }
 
-        // 10. Peer Benchmark Points
-        BigDecimal similarUnitUsage = currentMonthUsage.multiply(new BigDecimal("1.18")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal apartmentAvgUsage = currentMonthUsage.multiply(new BigDecimal("1.35")).setScale(2, RoundingMode.HALF_UP);
+        // 12. Peer Benchmark for Chosen Month
+        BigDecimal similarUnitUsage;
+        BigDecimal apartmentAvgUsage;
+        if (hasAdminUpdated) {
+            similarUnitUsage = currentMonthUsage.multiply(new BigDecimal("1.15")).setScale(2, RoundingMode.HALF_UP);
+            apartmentAvgUsage = currentMonthUsage.multiply(new BigDecimal("1.25")).setScale(2, RoundingMode.HALF_UP);
+        } else {
+            similarUnitUsage = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            apartmentAvgUsage = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
 
         List<BenchmarkPoint> peerBenchmarkData = List.of(
-                new BenchmarkPoint("Your Flat (Unit " + targetHousehold.getHouseNumber() + ")", currentMonthUsage, "#10b981"),
+                new BenchmarkPoint("Unit " + targetHousehold.getHouseNumber(), currentMonthUsage, "#10b981"),
                 new BenchmarkPoint("Similar Sized Flats", similarUnitUsage, "#3b82f6"),
                 new BenchmarkPoint("Apartment Average", apartmentAvgUsage, "#94a3b8")
         );
 
-        // 11. Invoices for this Household
+        // 13. Invoices for this Household
         Long finalHouseholdId = targetHousehold.getId();
-        List<InvoiceDetailResponse> invoices = invoiceRepository.findAllWithDetails().stream()
-                .filter(i -> i.getHousehold() != null && i.getHousehold().getId().equals(finalHouseholdId))
+        List<InvoiceDetailResponse> invoices = allHouseholdInvoices.stream()
                 .map(inv -> new InvoiceDetailResponse(
                         inv.getId(),
                         inv.getBillingCycle() != null ? inv.getBillingCycle().getName() : "Cycle #" + inv.getId(),
@@ -255,7 +332,7 @@ public class ResidentDashboardService {
                 ))
                 .collect(Collectors.toList());
 
-        // 12. Active Alerts & Overuse Warnings for this Household
+        // 14. Active Alerts & Overuse Warnings
         List<Alert> householdAlerts = alertRepository.findByHouseholdId(targetHousehold.getId());
         List<ResidentAlertItem> activeAlerts = (householdAlerts != null ? householdAlerts : Collections.<Alert>emptyList()).stream()
                 .filter(a -> !a.isResolved())
@@ -263,7 +340,7 @@ public class ResidentDashboardService {
                 .map(a -> new ResidentAlertItem(a.getId(), a.getAlertType(), a.getMessage(), a.getCreatedAt(), a.isResolved()))
                 .collect(Collectors.toList());
 
-        boolean crossesTier = currentMonthUsage.compareTo(tier1Limit) > 0;
+        boolean crossesTier = hasAdminUpdated && currentMonthUsage.compareTo(tier1Limit) > 0;
         boolean hasOveruseAlert = crossesTier || !activeAlerts.isEmpty();
 
         String overuseAlertMessage = "";
@@ -294,7 +371,74 @@ public class ResidentDashboardService {
                 invoices,
                 activeAlerts,
                 hasOveruseAlert,
-                overuseAlertMessage
+                overuseAlertMessage,
+                selectedMonthDisplay,
+                availableMonths,
+                hasAdminUpdated,
+                readingsCount
         );
+    }
+
+    private LocalDate parseMonthString(String monthStr, LocalDate defaultDate) {
+        if (monthStr == null || monthStr.isBlank()) {
+            return defaultDate;
+        }
+        String cleaned = monthStr.trim();
+
+        // Check if format is "YYYY-MM"
+        if (cleaned.matches("^\\d{4}-\\d{1,2}.*")) {
+            try {
+                String[] parts = cleaned.split("-");
+                int year = Integer.parseInt(parts[0]);
+                int month = Integer.parseInt(parts[1]);
+                return LocalDate.of(year, month, 1);
+            } catch (Exception ignored) {}
+        }
+
+        // Check if string contains 4-digit year
+        Integer extractedYear = null;
+        Matcher ym = Pattern.compile("\\b(20\\d{2})\\b").matcher(cleaned);
+        if (ym.find()) {
+            extractedYear = Integer.parseInt(ym.group(1));
+        }
+
+        String lower = cleaned.toLowerCase();
+        Month matchedMonth = null;
+        for (Month m : Month.values()) {
+            String name = m.name().toLowerCase();
+            String shortName = name.substring(0, 3);
+            if (lower.contains(name) || lower.contains(shortName)) {
+                matchedMonth = m;
+                break;
+            }
+        }
+
+        if (matchedMonth != null) {
+            int year = extractedYear != null ? extractedYear : defaultDate.getYear();
+            return LocalDate.of(year, matchedMonth, 1);
+        }
+
+        return defaultDate;
+    }
+
+    private List<String> buildAvailableMonths(List<WaterUsageLog> logs, LocalDate now) {
+        Set<YearMonth> yearMonths = new TreeSet<>(Comparator.reverseOrder());
+
+        // Always include current month and past 6 months
+        for (int i = 0; i <= 6; i++) {
+            yearMonths.add(YearMonth.from(now.minusMonths(i)));
+        }
+
+        // Include any months from usage logs
+        for (WaterUsageLog log : logs) {
+            if (log.getReadingDate() != null) {
+                yearMonths.add(YearMonth.from(log.getReadingDate()));
+            }
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMMM yyyy");
+        return yearMonths.stream()
+                .map(ym -> ym.atDay(1).format(fmt))
+                .collect(Collectors.toList());
     }
 }

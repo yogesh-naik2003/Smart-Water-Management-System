@@ -2156,8 +2156,9 @@ const ResidentDashboardModule = () => {
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [tipsCompleted, setTipsCompleted] = useState<Record<number, boolean>>({ 1: true, 3: true });
 
-  // Dynamic flat / household selector state
+  // Dynamic flat / household selector and month filter state
   const [selectedHouseNumber, setSelectedHouseNumber] = useState<string>('');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [householdsList, setHouseholdsList] = useState<any[]>([]);
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loadingDashboard, setLoadingDashboard] = useState<boolean>(true);
@@ -2174,16 +2175,24 @@ const ResidentDashboardModule = () => {
       .catch(err => console.error("Failed to load households list", err));
   }, []);
 
-  // Fetch live resident dashboard data for the chosen flat
-  const fetchResidentDashboard = (houseNum?: string, forceFresh = false) => {
-    const target = houseNum !== undefined ? houseNum : selectedHouseNumber;
-    const query = target ? `?houseNumber=${encodeURIComponent(target)}` : '';
+  // Fetch live resident dashboard data for the chosen flat and chosen month
+  const fetchResidentDashboard = (houseNum?: string, monthParam?: string, forceFresh = false) => {
+    const targetHouse = houseNum !== undefined ? houseNum : selectedHouseNumber;
+    const targetMonth = monthParam !== undefined ? monthParam : selectedMonth;
+    const params = new URLSearchParams();
+    if (targetHouse) params.set('houseNumber', targetHouse);
+    if (targetMonth) params.set('month', targetMonth);
+    const query = params.toString() ? `?${params.toString()}` : '';
+
     setLoadingDashboard(true);
     apiGetCached(`/api/resident/dashboard${query}`, forceFresh)
       .then(res => {
         setDashboardData(res);
         if (!selectedHouseNumber && res.houseNumber) {
           setSelectedHouseNumber(res.houseNumber);
+        }
+        if (res.selectedMonth && (!selectedMonth || monthParam !== undefined)) {
+          setSelectedMonth(res.selectedMonth);
         }
         setLoadingDashboard(false);
       })
@@ -2195,56 +2204,18 @@ const ResidentDashboardModule = () => {
 
   useEffect(() => {
     if (selectedHouseNumber || householdsList.length > 0) {
-      fetchResidentDashboard(selectedHouseNumber, false);
+      fetchResidentDashboard(selectedHouseNumber, selectedMonth, false);
     }
-  }, [selectedHouseNumber]);
+  }, [selectedHouseNumber, selectedMonth]);
 
   useEffect(() => {
     const tab = searchParams.get('tab') || 'all';
     setActiveTab(tab);
   }, [location.search]);
 
-  const fallbackDailyTrends = [
-    { period: '17 Oct', usage: 0.42, benchmark: 0.55 },
-    { period: '18 Oct', usage: 0.38, benchmark: 0.52 },
-    { period: '19 Oct', usage: 0.45, benchmark: 0.54 },
-    { period: '20 Oct', usage: 0.40, benchmark: 0.53 },
-    { period: '21 Oct', usage: 0.49, benchmark: 0.56 },
-    { period: '22 Oct', usage: 0.39, benchmark: 0.51 },
-    { period: '23 Oct', usage: 0.41, benchmark: 0.54 },
-    { period: '24 Oct', usage: 0.35, benchmark: 0.50 },
-    { period: '25 Oct', usage: 0.44, benchmark: 0.55 },
-    { period: '26 Oct', usage: 0.42, benchmark: 0.53 },
-    { period: '27 Oct', usage: 0.38, benchmark: 0.52 },
-    { period: '28 Oct', usage: 0.36, benchmark: 0.49 },
-    { period: '29 Oct', usage: 0.40, benchmark: 0.51 },
-    { period: '30 Oct', usage: 0.37, benchmark: 0.50 },
-  ];
-
-  const fallbackMonthlyTrends = [
-    { period: 'May', usage: 16.2, benchmark: 20.4 },
-    { period: 'Jun', usage: 15.8, benchmark: 19.8 },
-    { period: 'Jul', usage: 14.9, benchmark: 19.2 },
-    { period: 'Aug', usage: 15.1, benchmark: 19.5 },
-    { period: 'Sep', usage: 14.5, benchmark: 18.9 },
-    { period: 'Oct', usage: 14.2, benchmark: 18.5 },
-  ];
-
-  const dailyTrendData = dashboardData?.dailyTrendData && dashboardData.dailyTrendData.length > 0
-    ? dashboardData.dailyTrendData
-    : fallbackDailyTrends;
-
-  const monthlyTrendData = dashboardData?.monthlyTrendData && dashboardData.monthlyTrendData.length > 0
-    ? dashboardData.monthlyTrendData
-    : fallbackMonthlyTrends;
-
-  const peerBenchmarkData = dashboardData?.peerBenchmarkData && dashboardData.peerBenchmarkData.length > 0
-    ? dashboardData.peerBenchmarkData
-    : [
-        { name: `Unit ${dashboardData?.houseNumber || selectedHouseNumber || 'A-101'}`, usage: dashboardData?.currentMonthUsageKl || 14.2, fill: '#10b981' },
-        { name: 'Similar Sized Units', usage: 18.5, fill: '#3b82f6' },
-        { name: 'Apartment Average', usage: 22.8, fill: '#94a3b8' },
-      ];
+  const dailyTrendData = dashboardData?.dailyTrendData || [];
+  const monthlyTrendData = dashboardData?.monthlyTrendData || [];
+  const peerBenchmarkData = dashboardData?.peerBenchmarkData || [];
 
   const invoices = dashboardData?.invoices || [];
 
@@ -2298,7 +2269,7 @@ const ResidentDashboardModule = () => {
                 onChange={(e) => {
                   const val = e.target.value;
                   setSelectedHouseNumber(val);
-                  fetchResidentDashboard(val, true);
+                  fetchResidentDashboard(val, selectedMonth, true);
                 }}
                 style={{ border: 'none', background: 'transparent', fontWeight: 800, color: '#059669', fontSize: '0.85rem', cursor: 'pointer', outline: 'none' }}
               >
@@ -2312,9 +2283,41 @@ const ResidentDashboardModule = () => {
               </select>
             </div>
 
+            {/* Month Filter Selector Dropdown */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'var(--bg-surface)', padding: '4px 10px', borderRadius: '8px', border: '1px solid var(--border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+              <Calendar size={13} color="var(--primary)" />
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>Month:</span>
+              <select 
+                value={selectedMonth || dashboardData?.selectedMonth || ''} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedMonth(val);
+                  fetchResidentDashboard(selectedHouseNumber, val, true);
+                }}
+                style={{ border: 'none', background: 'transparent', fontWeight: 800, color: '#0284c7', fontSize: '0.85rem', cursor: 'pointer', outline: 'none' }}
+              >
+                {(dashboardData?.availableMonths && dashboardData.availableMonths.length > 0 ? dashboardData.availableMonths : [
+                  'November 2026', 'October 2026', 'September 2026', 'August 2026', 'July 2026', 'June 2026', 'May 2026', 'April 2026'
+                ]).map((m: string) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Admin Entry Status Badge */}
+            {dashboardData?.hasAdminUpdated ? (
+              <span className="badge" style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', fontWeight: 700, fontSize: '0.72rem', padding: '3px 8px' }}>
+                ✓ Updated by Admin ({dashboardData.readingsCount} logs)
+              </span>
+            ) : (
+              <span className="badge" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', fontWeight: 700, fontSize: '0.72rem', padding: '3px 8px' }}>
+                ⏳ Default: 0 kL & ₹0.00 (Awaiting Admin Entry)
+              </span>
+            )}
+
             <button 
               className="btn-secondary" 
-              onClick={() => fetchResidentDashboard(selectedHouseNumber, true)}
+              onClick={() => fetchResidentDashboard(selectedHouseNumber, selectedMonth, true)}
               title="Refresh and sync latest readings"
               style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
             >
@@ -2446,19 +2449,23 @@ const ResidentDashboardModule = () => {
             <div className="icon-box" style={{ backgroundColor: '#eff6ff' }}>
               <Droplet size={18} color="#2563eb" />
             </div>
-            Current Month Usage
+            {dashboardData?.selectedMonth || 'Current Month'} Usage
           </div>
-          <div className="stat-value">{dashboardData ? `${dashboardData.currentMonthUsageKl.toFixed(2)} kL` : '14.20 kL'}</div>
+          <div className="stat-value">
+            {dashboardData ? `${Number(dashboardData.currentMonthUsageKl || 0).toFixed(2)} kL` : '0.00 kL'}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
             <div style={{ flex: 1, height: 6, background: '#e2e8f0', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: `${Math.min(100, dashboardData?.percentOfTier ?? 94)}%`, height: '100%', background: (dashboardData?.percentOfTier ?? 94) > 100 ? '#ef4444' : '#10b981' }}></div>
+              <div style={{ width: `${Math.min(100, dashboardData?.percentOfTier ?? 0)}%`, height: '100%', background: (dashboardData?.percentOfTier ?? 0) > 100 ? '#ef4444' : '#10b981' }}></div>
             </div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: (dashboardData?.percentOfTier ?? 94) > 100 ? '#dc2626' : '#059669' }}>
-              {dashboardData ? `${dashboardData.percentOfTier}% of Tier 1` : '94% of Tier 1'}
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: (dashboardData?.percentOfTier ?? 0) > 100 ? '#dc2626' : '#059669' }}>
+              {dashboardData?.hasAdminUpdated ? `${dashboardData.percentOfTier}% of Tier 1` : '0% (Awaiting admin entry)'}
             </span>
           </div>
           <div className="stat-desc" style={{ marginTop: '0.25rem' }}>
-            {dashboardData ? (dashboardData.remainingTier1Kl > 0 ? `${dashboardData.remainingTier1Kl.toFixed(2)} kL remaining before Tier 2 rate` : 'Tier 1 quota exceeded (higher tier rate applied)') : '0.80 kL remaining before Tier 2 rate'}
+            {dashboardData?.hasAdminUpdated
+              ? (Number(dashboardData.currentMonthUsageKl || 0) > (dashboardData.tier1LimitKl || 15) ? 'Tier 1 quota exceeded (higher tier rate applied)' : `${((dashboardData.tier1LimitKl || 15) - dashboardData.currentMonthUsageKl).toFixed(2)} kL remaining before Tier 2`)
+              : 'Default: 0.00 kL — Admin has not recorded meter readings for this month yet.'}
           </div>
         </div>
 
@@ -2467,11 +2474,15 @@ const ResidentDashboardModule = () => {
             <div className="icon-box" style={{ backgroundColor: '#ecfdf5' }}>
               <DollarSign size={18} color="#059669" />
             </div>
-            Estimated Accrued Bill
+            {dashboardData?.selectedMonth || 'Month'} Bill Amount
           </div>
-          <div className="stat-value">${dashboardData ? dashboardData.estimatedBill.toFixed(2) : '28.40'}</div>
+          <div className="stat-value">
+            ₹{dashboardData ? Number(dashboardData.estimatedBill || 0).toFixed(2) : '0.00'}
+          </div>
           <div className="stat-desc">
-            {dashboardData ? `$${dashboardData.baseCharge.toFixed(2)} metered base + $${dashboardData.sharedCharge.toFixed(2)} shared tanker cost` : '$21.30 metered base + $7.10 shared tanker cost'}
+            {dashboardData?.hasAdminUpdated
+              ? `₹${Number(dashboardData.baseCharge || 0).toFixed(2)} metered + ₹${Number(dashboardData.sharedCharge || 0).toFixed(2)} shared utility cost`
+              : 'Default: ₹0.00 — Zero charges accrued for this month until admin updates readings.'}
           </div>
         </div>
 
@@ -2482,8 +2493,12 @@ const ResidentDashboardModule = () => {
             </div>
             Peer Conservation Rank
           </div>
-          <div className="stat-value">{dashboardData?.peerRank || '#4 / 48'}</div>
-          <div className="stat-desc">{dashboardData?.rankDescription || 'Top 8% lowest water consumers in complex'}</div>
+          <div className="stat-value">{dashboardData?.peerRank || 'Awaiting Data'}</div>
+          <div className="stat-desc">
+            {dashboardData?.hasAdminUpdated
+              ? 'Ranked against other flats for ' + (dashboardData?.selectedMonth || 'this month')
+              : 'Rank will be computed once readings are logged'}
+          </div>
         </div>
 
         <div className="card">
@@ -2491,10 +2506,14 @@ const ResidentDashboardModule = () => {
             <div className="icon-box" style={{ backgroundColor: '#f3e8ff' }}>
               <Calendar size={18} color="#7c3aed" />
             </div>
-            Active Billing Cycle
+            Selected Billing Period
           </div>
-          <div className="stat-value" style={{ fontSize: '1.35rem' }}>{dashboardData?.activeBillingCycle || 'October 2026'}</div>
-          <div className="stat-desc">{dashboardData?.billingCycleDetails || 'Active automated calculation cycle'}</div>
+          <div className="stat-value" style={{ fontSize: '1.35rem' }}>
+            {dashboardData?.selectedMonth || selectedMonth || 'November 2026'}
+          </div>
+          <div className="stat-desc">
+            {dashboardData?.cycleClosingText || 'Default 0.00 kL & ₹0.00 until admin update'}
+          </div>
         </div>
       </div>
       )}
@@ -2528,19 +2547,27 @@ const ResidentDashboardModule = () => {
             </div>
           </div>
 
-          <div style={{ height: 260, width: '100%', marginTop: '1rem' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendView === 'daily' ? dailyTrendData : monthlyTrendData} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="period" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit=" kL" />
-                <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                <Legend verticalAlign="top" height={36} iconType="circle" />
-                <Line type="monotone" dataKey="usage" name="Your Usage (kL)" stroke="#0284c7" strokeWidth={3} dot={{ r: 4, fill: '#0284c7' }} activeDot={{ r: 6 }} />
-                <Line type="monotone" dataKey="benchmark" name="Apartment Average (kL)" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          {trendView === 'daily' && dailyTrendData.length === 0 ? (
+            <div style={{ height: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+              <Droplet size={36} color="#94a3b8" />
+              <p style={{ marginTop: '0.6rem', fontWeight: 600 }}>Default: 0.00 kL & ₹0.00</p>
+              <span style={{ fontSize: '0.82rem' }}>No meter readings recorded by admin for {dashboardData?.selectedMonth || selectedMonth || 'this month'} yet.</span>
+            </div>
+          ) : (
+            <div style={{ height: 260, width: '100%', marginTop: '1rem' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendView === 'daily' ? dailyTrendData : monthlyTrendData} margin={{ top: 15, right: 15, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="period" stroke="#94a3b8" fontSize={11} tickLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit=" kL" />
+                  <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                  <Legend verticalAlign="top" height={36} iconType="circle" />
+                  <Line type="monotone" dataKey="usage" name="Your Usage (kL)" stroke="#0284c7" strokeWidth={3} dot={{ r: 4, fill: '#0284c7' }} activeDot={{ r: 6 }} />
+                  <Line type="monotone" dataKey="benchmark" name="Apartment Average (kL)" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
           <div style={{ marginTop: '0.75rem', fontSize: '0.8rem', color: '#0369a1', background: '#f0f9ff', padding: '0.5rem 0.75rem', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <TrendingUp size={16} />
             <span>Your daily usage is <strong>14% lower</strong> than last week. Consistent pattern indicates zero undetected fixture leaks.</span>
