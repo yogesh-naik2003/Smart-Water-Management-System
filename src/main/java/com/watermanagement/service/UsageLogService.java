@@ -33,17 +33,20 @@ public class UsageLogService {
     private final UserRepository userRepository;
     private final ApartmentRepository apartmentRepository;
     private final HouseholdRepository householdRepository;
+    private final AlertEngineService alertEngineService;
 
     public UsageLogService(WaterUsageLogRepository usageLogRepository,
                            WaterMeterRepository meterRepository,
                            UserRepository userRepository,
                            ApartmentRepository apartmentRepository,
-                           HouseholdRepository householdRepository) {
+                           HouseholdRepository householdRepository,
+                           AlertEngineService alertEngineService) {
         this.usageLogRepository = usageLogRepository;
         this.meterRepository = meterRepository;
         this.userRepository = userRepository;
         this.apartmentRepository = apartmentRepository;
         this.householdRepository = householdRepository;
+        this.alertEngineService = alertEngineService;
     }
 
     @Transactional
@@ -60,6 +63,10 @@ public class UsageLogService {
 
         WaterUsageLog log = new WaterUsageLog(meter, request.readingDate(), request.meterReadingKl(), user);
         log = usageLogRepository.save(log);
+
+        if (meter.getHousehold() != null) {
+            alertEngineService.evaluateReadingForAlerts(meter.getHousehold(), meter, request.readingDate(), request.meterReadingKl());
+        }
 
         return new WaterUsageLogResponse(
                 log.getId(),
@@ -283,16 +290,22 @@ public class UsageLogService {
     }
 
     private boolean saveOrUpdateLog(WaterMeter meter, LocalDate date, BigDecimal reading, User user) {
+        boolean isUpdate;
         Optional<WaterUsageLog> existingOpt = usageLogRepository.findByMeterIdAndReadingDate(meter.getId(), date);
         if (existingOpt.isPresent()) {
             WaterUsageLog log = existingOpt.get();
             log.setMeterReadingKl(reading);
             usageLogRepository.save(log);
-            return true;
+            isUpdate = true;
         } else {
             WaterUsageLog log = new WaterUsageLog(meter, date, reading, user);
             usageLogRepository.save(log);
-            return false;
+            isUpdate = false;
         }
+
+        if (meter.getHousehold() != null) {
+            alertEngineService.evaluateReadingForAlerts(meter.getHousehold(), meter, date, reading);
+        }
+        return isUpdate;
     }
 }

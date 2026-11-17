@@ -1,6 +1,7 @@
 package com.watermanagement.dto;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public record ResidentDashboardResponse(
@@ -21,9 +22,13 @@ public record ResidentDashboardResponse(
         List<DailyTrendPoint> dailyTrendData,
         List<MonthlyTrendPoint> monthlyTrendData,
         List<BenchmarkPoint> peerBenchmarkData,
-        List<InvoiceDetailResponse> invoices
+        List<InvoiceDetailResponse> invoices,
+        List<ResidentAlertItem> activeAlerts,
+        boolean hasOveruseAlert,
+        String overuseAlertMessage
 ) {
     public record DailyTrendPoint(String period, BigDecimal usage, BigDecimal benchmark) {}
     public record MonthlyTrendPoint(String period, BigDecimal usage, BigDecimal benchmark) {}
     public record BenchmarkPoint(String name, BigDecimal usage, String fill) {}
+    public record ResidentAlertItem(Long id, String alertType, String message, OffsetDateTime createdAt, boolean resolved) {}
 }

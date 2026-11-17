@@ -31,19 +31,22 @@ public class HouseholdService {
     private final UserRepository userRepository;
     private final WaterMeterRepository meterRepository;
     private final WaterUsageLogRepository usageLogRepository;
+    private final AlertEngineService alertEngineService;
 
     public HouseholdService(HouseholdRepository householdRepository,
                             ApartmentRepository apartmentRepository,
                             ResidentRepository residentRepository,
                             UserRepository userRepository,
                             WaterMeterRepository meterRepository,
-                            WaterUsageLogRepository usageLogRepository) {
+                            WaterUsageLogRepository usageLogRepository,
+                            AlertEngineService alertEngineService) {
         this.householdRepository = householdRepository;
         this.apartmentRepository = apartmentRepository;
         this.residentRepository = residentRepository;
         this.userRepository = userRepository;
         this.meterRepository = meterRepository;
         this.usageLogRepository = usageLogRepository;
+        this.alertEngineService = alertEngineService;
     }
 
     @Transactional
@@ -157,6 +160,8 @@ public class HouseholdService {
             WaterUsageLog log = new WaterUsageLog(meter, date, reading, recorder);
             usageLogRepository.save(log);
         }
+
+        alertEngineService.evaluateReadingForAlerts(household, meter, date, reading);
 
         if (request.residentEmail() != null && !request.residentEmail().trim().isEmpty()) {
             String email = request.residentEmail().trim();

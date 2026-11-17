@@ -29,6 +29,7 @@ public class ResidentDashboardService {
     private final TariffPlanRepository tariffPlanRepository;
     private final BillingCycleRepository billingCycleRepository;
     private final InvoiceRepository invoiceRepository;
+    private final AlertRepository alertRepository;
 
     public ResidentDashboardService(HouseholdRepository householdRepository,
                                   ResidentRepository residentRepository,
@@ -37,7 +38,8 @@ public class ResidentDashboardService {
                                   WaterUsageLogRepository usageLogRepository,
                                   TariffPlanRepository tariffPlanRepository,
                                   BillingCycleRepository billingCycleRepository,
-                                  InvoiceRepository invoiceRepository) {
+                                  InvoiceRepository invoiceRepository,
+                                  AlertRepository alertRepository) {
         this.householdRepository = householdRepository;
         this.residentRepository = residentRepository;
         this.userRepository = userRepository;
@@ -46,6 +48,7 @@ public class ResidentDashboardService {
         this.tariffPlanRepository = tariffPlanRepository;
         this.billingCycleRepository = billingCycleRepository;
         this.invoiceRepository = invoiceRepository;
+        this.alertRepository = alertRepository;
     }
 
     public ResidentDashboardResponse getDashboardForResident(String userEmail, Long householdId, String houseNumber) {
@@ -252,6 +255,24 @@ public class ResidentDashboardService {
                 ))
                 .collect(Collectors.toList());
 
+        // 12. Active Alerts & Overuse Warnings for this Household
+        List<Alert> householdAlerts = alertRepository.findByHouseholdId(targetHousehold.getId());
+        List<ResidentAlertItem> activeAlerts = (householdAlerts != null ? householdAlerts : Collections.<Alert>emptyList()).stream()
+                .filter(a -> !a.isResolved())
+                .sorted((a, b) -> b.getId().compareTo(a.getId()))
+                .map(a -> new ResidentAlertItem(a.getId(), a.getAlertType(), a.getMessage(), a.getCreatedAt(), a.isResolved()))
+                .collect(Collectors.toList());
+
+        boolean crossesTier = currentMonthUsage.compareTo(tier1Limit) > 0;
+        boolean hasOveruseAlert = crossesTier || !activeAlerts.isEmpty();
+
+        String overuseAlertMessage = "";
+        if (!activeAlerts.isEmpty()) {
+            overuseAlertMessage = activeAlerts.get(0).message();
+        } else if (crossesTier) {
+            overuseAlertMessage = "Warning: Unit " + targetHousehold.getHouseNumber() + " usage (" + currentMonthUsage + " kL) has crossed your baseline Tier-1 quota (" + tier1Limit + " kL). Higher tariff rates are now being applied.";
+        }
+
         return new ResidentDashboardResponse(
                 targetHousehold.getId(),
                 targetHousehold.getHouseNumber(),
@@ -270,7 +291,10 @@ public class ResidentDashboardService {
                 dailyTrendData,
                 monthlyTrendData,
                 peerBenchmarkData,
-                invoices
+                invoices,
+                activeAlerts,
+                hasOveruseAlert,
+                overuseAlertMessage
         );
     }
 }

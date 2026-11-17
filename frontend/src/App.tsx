@@ -7,7 +7,7 @@ import {
   FileBox, BarChart2, Settings, Loader2, LogOut, Download, Plus, CheckCircle, Sparkles,
   LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Key,
   TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck,
-  Radio, Wrench, Sun, Moon
+  Radio, Wrench, Sun, Moon, AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
@@ -1707,6 +1707,72 @@ const ResidentDashboardModule = () => {
         ))}
       </div>
 
+      {/* Real-time Overuse Notification & Alert Banner */}
+      {dashboardData?.hasOveruseAlert && (
+        <motion.div 
+          initial={{ opacity: 0, y: -6 }} 
+          animate={{ opacity: 1, y: 0 }}
+          style={{ 
+            background: '#fef2f2', 
+            border: '1px solid #fecaca', 
+            borderRadius: '10px', 
+            padding: '1rem 1.25rem', 
+            marginBottom: '1.5rem', 
+            display: 'flex', 
+            alignItems: 'flex-start', 
+            gap: '1rem',
+            boxShadow: '0 2px 8px rgba(239, 68, 68, 0.08)'
+          }}
+        >
+          <div style={{ background: '#fee2e2', color: '#dc2626', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
+            <AlertTriangle size={20} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <strong style={{ color: '#991b1b', fontSize: '0.95rem' }}>
+                Water Consumption Warning &bull; Unit {dashboardData?.houseNumber}
+              </strong>
+              <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', background: '#dc2626', color: '#ffffff', textTransform: 'uppercase' }}>
+                Threshold Exceeded
+              </span>
+              {dashboardData?.activeAlerts && dashboardData.activeAlerts.length > 0 && (
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: '#f87171', color: '#ffffff' }}>
+                  {dashboardData.activeAlerts.length} Active Alert{dashboardData.activeAlerts.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            <div style={{ color: '#b91c1c', fontSize: '0.84rem', marginTop: '0.35rem', lineHeight: 1.4 }}>
+              {dashboardData?.overuseAlertMessage || `Household consumption has crossed the baseline quota (${dashboardData?.tier1LimitKl || 10} kL). Higher tariff tiers are now active.`}
+            </div>
+
+            {dashboardData?.activeAlerts && dashboardData.activeAlerts.length > 0 && (
+              <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {dashboardData.activeAlerts.map((alt: any) => (
+                  <div key={alt.id} style={{ fontSize: '0.78rem', color: '#7f1d1d', background: '#ffffff', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #fed7d7', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.68rem', padding: '1px 5px', borderRadius: '3px', background: '#fee2e2', color: '#991b1b' }}>
+                        {alt.alertType}
+                      </span>
+                      <span>{alt.message}</span>
+                    </div>
+                    <span style={{ fontSize: '0.68rem', color: '#a8a29e', whiteSpace: 'nowrap' }}>
+                      {alt.createdAt ? new Date(alt.createdAt).toLocaleDateString() : 'Recent'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <button 
+            onClick={() => setActiveTab('alerts')}
+            className="btn-secondary"
+            style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem', borderColor: '#fca5a5', color: '#991b1b', background: '#fff', whiteSpace: 'nowrap' }}
+          >
+            View Diagnostics
+          </button>
+        </motion.div>
+      )}
+
       {/* 4 Top KPI Cards */}
       {(activeTab === 'all' || activeTab === 'trends' || activeTab === 'benchmark' || activeTab === 'invoices') && (
       <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
@@ -2156,11 +2222,9 @@ const AdminPanelModule = () => {
         meterNumber: manualMeterNum.trim() || undefined,
       };
       const res = await axios.post('/api/households/manual-entry', payload);
-      setFeedback(res.data?.message || `Household Unit ${manualHouseNumber} and meter reading logged successfully!`);
-      // Invalidate caches
-      clientCache.delete('/api/households');
-      clientCache.delete('/api/apartments');
-      clientCache.delete('/api/invoices');
+      setFeedback((res.data?.message || `Household Unit ${manualHouseNumber} and meter reading logged successfully!`) + ' Real-time anomaly detection verified; household dashboard and alerts synchronized.');
+      // Completely clear caches so all resident flat views fetch fresh metrics and alerts
+      clientCache.clear();
       setManualHouseNumber('');
       setManualReadingKl('14.20');
       setManualResidentName('');
@@ -2189,11 +2253,10 @@ const AdminPanelModule = () => {
       const succ = res.data.successfulRows || 0;
       const createdHh = res.data.createdHouseholds || 0;
       const createdApt = res.data.createdApartments || 0;
-      setFeedback(`CSV processed successfully: recorded ${succ} readings, onboarded ${createdHh} households and ${createdApt} apartments. Live Resident Dashboards are synchronized.`);
+      setFeedback(`CSV processed successfully: recorded ${succ} readings, onboarded ${createdHh} households and ${createdApt} apartments. Real-time anomaly engine evaluated all readings — resident dashboards & alerts are synchronized.`);
       setFile(null);
-      // Invalidate caches so resident dashboard immediately shows new flats & readings
-      clientCache.delete('/api/households');
-      clientCache.delete('/api/apartments');
+      // Completely clear caches so all resident flat views fetch fresh metrics and alerts
+      clientCache.clear();
       loadAdminData(true);
     } catch (err: any) {
       setFeedback(err.response?.data?.message || 'Error processing CSV file.');
