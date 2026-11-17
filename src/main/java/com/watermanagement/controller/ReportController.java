@@ -1,42 +1,42 @@
 package com.watermanagement.controller;
 
+import com.watermanagement.dto.ConsumptionReportResponse;
 import com.watermanagement.dto.MonthlyReportData;
-import com.watermanagement.entity.WaterUsageLog;
-import com.watermanagement.repository.WaterUsageLogRepository;
+import com.watermanagement.service.ReportService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
 
-    private final WaterUsageLogRepository usageLogRepository;
+    private final ReportService reportService;
 
-    public ReportController(WaterUsageLogRepository usageLogRepository) {
-        this.usageLogRepository = usageLogRepository;
+    public ReportController(ReportService reportService) {
+        this.reportService = reportService;
     }
 
     @GetMapping("/monthly-consumption")
     public List<MonthlyReportData> getMonthlyConsumption() {
-        List<WaterUsageLog> logs = usageLogRepository.findAll();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM yyyy");
+        return reportService.getMonthlyConsumptionLegacy();
+    }
 
-        Map<String, BigDecimal> monthlyTotals = new LinkedHashMap<>();
-        for (WaterUsageLog log : logs) {
-            String month = log.getReadingDate().format(formatter);
-            monthlyTotals.merge(month, log.getMeterReadingKl(), BigDecimal::add);
-        }
+    @GetMapping("/consumption")
+    public ConsumptionReportResponse getFilteredConsumption(
+            @RequestParam(name = "frequency", defaultValue = "monthly") String frequency,
+            @RequestParam(name = "apartmentId", required = false) Long apartmentId,
+            @RequestParam(name = "apartmentName", required = false) String apartmentName,
+            @RequestParam(name = "householdId", required = false) Long householdId,
+            @RequestParam(name = "houseNumber", required = false) String houseNumber,
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
 
-        return monthlyTotals.entrySet().stream()
-                .map(entry -> new MonthlyReportData(entry.getKey(), entry.getValue()))
-                .collect(Collectors.toList());
+        return reportService.getFilteredConsumption(frequency, apartmentId, apartmentName, householdId, houseNumber, startDate, endDate);
     }
 }

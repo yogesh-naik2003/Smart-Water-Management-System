@@ -7,7 +7,7 @@ import {
   FileBox, BarChart2, Settings, Loader2, LogOut, Download, Plus, CheckCircle, Sparkles,
   LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Key,
   TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck,
-  Radio, Wrench, Sun, Moon, AlertTriangle, Edit2, Trash2
+  Radio, Wrench, Sun, Moon, AlertTriangle, Edit2, Trash2, Filter, Search, Building
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
@@ -1484,54 +1484,548 @@ const InvoicesModule = () => {
 };
 
 /* =========================================================
-   7. REPORTS MODULE (Real Database Monthly Analytics)
+   7. REPORTS MODULE (Dynamic Weekly & Monthly Consumption Filter)
 ========================================================= */
 const ReportsModule = () => {
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [frequency, setFrequency] = useState<'monthly' | 'weekly'>('monthly');
+  const [selectedApartment, setSelectedApartment] = useState<string>('');
+  const [selectedHousehold, setSelectedHousehold] = useState<string>('');
+  const [apartments, setApartments] = useState<any[]>([]);
+  const [households, setHouseholds] = useState<any[]>([]);
+  const [reportData, setReportData] = useState<any>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'households' | 'logs'>('overview');
+  const [searchFilter, setSearchFilter] = useState<string>('');
 
+  // 1. Load initial apartments and households for the filter dropdowns
   useEffect(() => {
-    axios.get('/api/reports/monthly-consumption')
-      .then(res => {
-        setData(res.data);
-        setLoading(false);
+    Promise.all([
+      apiGetCached('/api/apartments', false),
+      apiGetCached('/api/households', false)
+    ])
+      .then(([aptList, hhList]) => {
+        setApartments(aptList || []);
+        setHouseholds(hhList || []);
       })
       .catch(err => {
-        console.error("Failed to load reports", err);
-        setLoading(false);
+        console.error("Failed to load filter metadata", err);
       });
   }, []);
 
-  if (loading) {
+  // 2. Fetch consumption report whenever filters change
+  const fetchReport = (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+
+    const params = new URLSearchParams();
+    params.set('frequency', frequency);
+    if (selectedApartment) {
+      params.set('apartmentName', selectedApartment);
+    }
+    if (selectedHousehold) {
+      params.set('houseNumber', selectedHousehold);
+    }
+
+    axios.get(`/api/reports/consumption?${params.toString()}`)
+      .then(res => {
+        setReportData(res.data);
+        setLoading(false);
+        setRefreshing(false);
+      })
+      .catch(err => {
+        console.error("Failed to load consumption report", err);
+        setLoading(false);
+        setRefreshing(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchReport(false);
+  }, [frequency, selectedApartment, selectedHousehold]);
+
+  // Filter households dropdown according to selected apartment (if selected)
+  const availableHouseholds = households.filter(hh => {
+    if (!selectedApartment) return true;
+    const matchedApt = apartments.find(a => a.name === selectedApartment);
+    return matchedApt ? hh.apartmentId === matchedApt.id : true;
+  });
+
+  const handleResetFilters = () => {
+    setSelectedApartment('');
+    setSelectedHousehold('');
+    setFrequency('monthly');
+    setSearchFilter('');
+  };
+
+  // Filter detail rows and household summaries by local search
+  const filteredSummaries = (reportData?.householdSummaries || []).filter((h: any) => {
+    if (!searchFilter.trim()) return true;
+    const q = searchFilter.toLowerCase();
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', color: 'var(--primary)' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-      </div>
+      (h.houseNumber && h.houseNumber.toLowerCase().includes(q)) ||
+      (h.apartmentName && h.apartmentName.toLowerCase().includes(q)) ||
+      (h.status && h.status.toLowerCase().includes(q))
     );
-  }
+  });
+
+  const filteredLogs = (reportData?.detailRows || []).filter((row: any) => {
+    if (!searchFilter.trim()) return true;
+    const q = searchFilter.toLowerCase();
+    return (
+      (row.houseNumber && row.houseNumber.toLowerCase().includes(q)) ||
+      (row.apartmentName && row.apartmentName.toLowerCase().includes(q)) ||
+      (row.meterNumber && row.meterNumber.toLowerCase().includes(q)) ||
+      (row.period && row.period.toLowerCase().includes(q)) ||
+      (row.readingDate && row.readingDate.includes(q)) ||
+      (row.status && row.status.toLowerCase().includes(q))
+    );
+  });
+
+  const chartData = reportData?.timelinePoints || [];
 
   return (
     <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
-      <h2>Analytics & Consumption Trends</h2>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>Aggregated monthly water consumption across all property smart meters</p>
-      
-      <div className="card" style={{ height: '420px', padding: '2rem' }}>
-        {data.length === 0 ? (
-          <div className="empty-box" style={{ height: '100%' }}>
-            <BarChart2 size={36} color="#94a3b8" />
-            <p>No historical consumption logs recorded yet.</p>
-            <span style={{ fontSize: '0.85rem' }}>Upload meter readings via <strong>Usage Logs</strong> to graph historical consumption trends.</span>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <BarChart2 size={28} color="var(--primary)" /> Reports & Consumption Trends
+          </h2>
+          <p style={{ color: 'var(--text-muted)', margin: '0.4rem 0 0 0', fontSize: '0.95rem' }}>
+            Granular weekly and monthly water consumption insights with real-time apartment and household filtering
+          </p>
+        </div>
+        <button 
+          onClick={() => fetchReport(true)} 
+          className="btn btn-secondary" 
+          disabled={loading || refreshing}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.1rem' }}
+        >
+          <RefreshCw size={16} className={refreshing ? 'spin-icon' : ''} />
+          {refreshing ? 'Updating...' : 'Refresh Live Data'}
+        </button>
+      </div>
+
+      {/* FILTER CONTROLS BAR */}
+      <div className="card" style={{ padding: '1.25rem', marginBottom: '1.75rem', border: '1px solid var(--border-color, rgba(226, 232, 240, 0.8))' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+          
+          {/* Weekly vs Monthly Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <Filter size={15} color="var(--primary)" /> Time Granularity:
+            </span>
+            <div style={{ display: 'inline-flex', background: 'var(--bg-muted, rgba(148, 163, 184, 0.15))', padding: '3px', borderRadius: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setFrequency('monthly')}
+                style={{
+                  padding: '6px 14px',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  background: frequency === 'monthly' ? 'var(--primary)' : 'transparent',
+                  color: frequency === 'monthly' ? '#fff' : 'inherit'
+                }}
+              >
+                📅 Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setFrequency('weekly')}
+                style={{
+                  padding: '6px 14px',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  background: frequency === 'weekly' ? 'var(--primary)' : 'transparent',
+                  color: frequency === 'weekly' ? '#fff' : 'inherit'
+                }}
+              >
+                📆 Weekly
+              </button>
+            </div>
+          </div>
+
+          {/* Apartment and Household Dropdowns */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            {/* Apartment Filter */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Building size={16} color="var(--text-muted)" />
+              <select
+                value={selectedApartment}
+                onChange={(e) => {
+                  setSelectedApartment(e.target.value);
+                  setSelectedHousehold(''); // Reset household when apartment changes
+                }}
+                className="input"
+                style={{ padding: '0.45rem 0.8rem', fontSize: '0.85rem', minWidth: '180px' }}
+              >
+                <option value="">All Apartments ({apartments.length})</option>
+                {apartments.map((apt: any) => (
+                  <option key={apt.id} value={apt.name}>
+                    {apt.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Household Filter */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Home size={16} color="var(--text-muted)" />
+              <select
+                value={selectedHousehold}
+                onChange={(e) => setSelectedHousehold(e.target.value)}
+                className="input"
+                style={{ padding: '0.45rem 0.8rem', fontSize: '0.85rem', minWidth: '180px' }}
+              >
+                <option value="">All Households ({availableHouseholds.length})</option>
+                {availableHouseholds.map((hh: any) => (
+                  <option key={hh.id} value={hh.houseNumber}>
+                    Unit {hh.houseNumber}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Clear Filters Button */}
+            {(selectedApartment || selectedHousehold || frequency !== 'monthly') && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="btn btn-secondary"
+                style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem', borderRadius: '6px' }}
+                title="Reset all filters to default"
+              >
+                ✕ Reset Filters
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Current Active Filter Indicator */}
+        <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-color, rgba(226, 232, 240, 0.5))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          <div>
+            Showing: <strong style={{ color: 'var(--text-main)' }}>{frequency === 'weekly' ? 'Weekly Grouping (Mon - Sun)' : 'Monthly Grouping'}</strong>
+            {selectedApartment && <span> | Apartment: <strong style={{ color: 'var(--primary)' }}>{selectedApartment}</strong></span>}
+            {selectedHousehold && <span> | Household: <strong style={{ color: 'var(--primary)' }}>Unit {selectedHousehold}</strong></span>}
+            {!selectedApartment && !selectedHousehold && <span> | Scope: <strong style={{ color: 'var(--text-main)' }}>All Properties & Flats</strong></span>}
+          </div>
+          <div>
+            Status: <span className="badge" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', fontWeight: 600 }}>Real-time Synchronized</span>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI METRIC CARDS */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1.25rem', marginBottom: '1.75rem' }}>
+        <div className="stat-card" style={{ padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Consumption</span>
+            <div style={{ background: 'rgba(59, 130, 246, 0.15)', padding: '6px', borderRadius: '8px' }}>
+              <Droplet size={18} color="#3b82f6" />
+            </div>
+          </div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.4rem 0 0.1rem 0' }}>
+            {reportData?.totalConsumptionKl != null ? reportData.totalConsumptionKl.toFixed(1) : '0.0'} <span style={{ fontSize: '1rem', fontWeight: 500 }}>kL</span>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            ≈ {reportData?.totalConsumptionKl != null ? (reportData.totalConsumptionKl * 1000).toLocaleString() : 0} Litres
+          </span>
+        </div>
+
+        <div className="stat-card" style={{ padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Average Reading</span>
+            <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '6px', borderRadius: '8px' }}>
+              <TrendingUp size={18} color="#10b981" />
+            </div>
+          </div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.4rem 0 0.1rem 0' }}>
+            {reportData?.averageConsumptionKl != null ? reportData.averageConsumptionKl.toFixed(2) : '0.00'} <span style={{ fontSize: '1rem', fontWeight: 500 }}>kL</span>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            Per logged reading interval
+          </span>
+        </div>
+
+        <div className="stat-card" style={{ padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Active Households</span>
+            <div style={{ background: 'rgba(99, 102, 241, 0.15)', padding: '6px', borderRadius: '8px' }}>
+              <Home size={18} color="#6366f1" />
+            </div>
+          </div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.4rem 0 0.1rem 0' }}>
+            {reportData?.activeHouseholdsCount != null ? reportData.activeHouseholdsCount : 0} <span style={{ fontSize: '1rem', fontWeight: 500 }}>Flats</span>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            Contributing to selection
+          </span>
+        </div>
+
+        <div className="stat-card" style={{ padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Logged Readings</span>
+            <div style={{ background: 'rgba(245, 158, 11, 0.15)', padding: '6px', borderRadius: '8px' }}>
+              <FileText size={18} color="#f59e0b" />
+            </div>
+          </div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.4rem 0 0.1rem 0' }}>
+            {reportData?.totalReadingsCount != null ? reportData.totalReadingsCount : 0} <span style={{ fontSize: '1rem', fontWeight: 500 }}>Records</span>
+          </div>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            Smart meter logs analyzed
+          </span>
+        </div>
+      </div>
+
+      {/* CHART SECTION */}
+      <div className="card" style={{ padding: '1.75rem', marginBottom: '1.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 600 }}>
+              {frequency === 'weekly' ? 'Weekly Consumption Timeline' : 'Monthly Consumption Timeline'}
+            </h3>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Total kilolitres recorded per {frequency === 'weekly' ? 'calendar week' : 'calendar month'}
+            </span>
+          </div>
+          {reportData?.averageConsumptionKl > 0 && (
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Baseline Average: <strong style={{ color: 'var(--primary)' }}>{reportData.averageConsumptionKl.toFixed(1)} kL</strong>
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '320px', color: 'var(--primary)' }}>
+            <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
+          </div>
+        ) : chartData.length === 0 ? (
+          <div className="empty-box" style={{ height: '320px' }}>
+            <BarChart2 size={40} color="#94a3b8" />
+            <p style={{ marginTop: '0.75rem', fontWeight: 600 }}>No consumption logs matched your filter criteria.</p>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+              Try selecting a different apartment or household, or upload readings via <strong>Usage Logs</strong>.
+            </span>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 25, right: 30, left: 20, bottom: 15 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
-              <Bar dataKey="usage" fill="var(--primary)" radius={[6, 6, 0, 0]} barSize={42}>
-                <LabelList dataKey="usage" content={<CustomLabel />} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <div style={{ height: '350px', width: '100%' }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 25, right: 25, left: 10, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148, 163, 184, 0.2)" />
+                <XAxis 
+                  dataKey="period" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#64748b', fontSize: 12 }} 
+                  dy={8} 
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#64748b', fontSize: 12 }} 
+                  unit=" kL" 
+                />
+                <Tooltip 
+                  formatter={(val: any, name: any) => [`${Number(val).toFixed(2)} kL`, name === 'usageKl' ? 'Total Water Used' : name]}
+                  labelFormatter={(lbl) => `Interval: ${lbl}`}
+                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}
+                />
+                <Bar 
+                  dataKey="usageKl" 
+                  name="Water Usage" 
+                  fill="var(--primary)" 
+                  radius={[6, 6, 0, 0]} 
+                  barSize={frequency === 'weekly' ? 36 : 48}
+                >
+                  <LabelList 
+                    dataKey="usageKl" 
+                    content={(props: any) => {
+                      const { x, y, width, value } = props;
+                      if (!value) return null;
+                      return (
+                        <text x={x + width / 2} y={y - 8} fill="#64748b" fontSize={11} textAnchor="middle" fontWeight={600}>
+                          {Number(value).toFixed(1)} kL
+                        </text>
+                      );
+                    }} 
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* TABBED BREAKDOWN TABLES */}
+      <div className="card" style={{ padding: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+          
+          {/* Sub-Tabs */}
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('overview')}
+              className="btn"
+              style={{
+                padding: '0.45rem 1rem',
+                fontSize: '0.85rem',
+                borderRadius: '6px',
+                background: activeTab === 'overview' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'overview' ? '#fff' : 'var(--text-muted)',
+                border: activeTab === 'overview' ? 'none' : '1px solid var(--border-color, #e2e8f0)'
+              }}
+            >
+              🏠 Household Summaries ({filteredSummaries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('logs')}
+              className="btn"
+              style={{
+                padding: '0.45rem 1rem',
+                fontSize: '0.85rem',
+                borderRadius: '6px',
+                background: activeTab === 'logs' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'logs' ? '#fff' : 'var(--text-muted)',
+                border: activeTab === 'logs' ? 'none' : '1px solid var(--border-color, #e2e8f0)'
+              }}
+            >
+              📋 Itemized Meter Readings ({filteredLogs.length})
+            </button>
+          </div>
+
+          {/* Quick Search in Table */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Search size={15} color="var(--text-muted)" />
+            <input
+              type="text"
+              placeholder="Search by flat, apartment, status..."
+              value={searchFilter}
+              onChange={(e) => setSearchFilter(e.target.value)}
+              className="input"
+              style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', width: '240px' }}
+            />
+          </div>
+        </div>
+
+        {/* TAB 1: Household Summaries */}
+        {activeTab === 'overview' && (
+          <div className="table-container">
+            {filteredSummaries.length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 0' }}>
+                No households match the current filters.
+              </p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Household / Flat</th>
+                    <th>Apartment Complex</th>
+                    <th>Total Consumed (kL)</th>
+                    <th>Average / Reading</th>
+                    <th>Reading Logs</th>
+                    <th>Consumption Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSummaries.map((hh: any, idx: number) => {
+                    const tagBg = hh.tagColor === 'red' ? 'rgba(239, 68, 68, 0.1)' :
+                                  hh.tagColor === 'amber' ? 'rgba(245, 158, 11, 0.1)' :
+                                  'rgba(16, 185, 129, 0.1)';
+                    const tagText = hh.tagColor === 'red' ? '#ef4444' :
+                                    hh.tagColor === 'amber' ? '#f59e0b' :
+                                    '#10b981';
+                    return (
+                      <tr key={idx}>
+                        <td style={{ fontWeight: 600 }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                            <Home size={14} color="var(--primary)" /> Unit {hh.houseNumber}
+                          </span>
+                        </td>
+                        <td>{hh.apartmentName}</td>
+                        <td style={{ fontWeight: 600 }}>{Number(hh.totalUsageKl).toFixed(2)} kL</td>
+                        <td>{Number(hh.averageReadingKl).toFixed(2)} kL</td>
+                        <td>
+                          <span className="badge" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#6366f1' }}>
+                            {hh.readingsCount} logs
+                          </span>
+                        </td>
+                        <td>
+                          <span className="badge" style={{ background: tagBg, color: tagText, fontWeight: 600 }}>
+                            {hh.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: Itemized Reading Logs */}
+        {activeTab === 'logs' && (
+          <div className="table-container">
+            {filteredLogs.length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 0' }}>
+                No individual readings found for this selection.
+              </p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Log Date</th>
+                    <th>Interval ({frequency})</th>
+                    <th>Household</th>
+                    <th>Apartment</th>
+                    <th>Meter Serial</th>
+                    <th>Recorded Reading</th>
+                    <th>Anomaly Tag</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLogs.map((row: any) => {
+                    const tagBg = row.tagColor === 'red' ? 'rgba(239, 68, 68, 0.1)' :
+                                  row.tagColor === 'amber' ? 'rgba(245, 158, 11, 0.1)' :
+                                  'rgba(16, 185, 129, 0.1)';
+                    const tagText = row.tagColor === 'red' ? '#ef4444' :
+                                    row.tagColor === 'amber' ? '#f59e0b' :
+                                    '#10b981';
+                    return (
+                      <tr key={row.logId}>
+                        <td style={{ fontWeight: 500 }}>{row.readingDate}</td>
+                        <td>
+                          <span className="badge" style={{ background: 'rgba(148, 163, 184, 0.15)', color: 'inherit' }}>
+                            {row.period}
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>Unit {row.houseNumber}</td>
+                        <td>{row.apartmentName}</td>
+                        <td style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>{row.meterNumber}</td>
+                        <td style={{ fontWeight: 600, color: 'var(--primary)' }}>{Number(row.readingKl).toFixed(2)} kL</td>
+                        <td>
+                          <span className="badge" style={{ background: tagBg, color: tagText, fontWeight: 600 }}>
+                            {row.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
         )}
       </div>
     </motion.div>
