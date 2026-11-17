@@ -34,19 +34,22 @@ public class UsageLogService {
     private final ApartmentRepository apartmentRepository;
     private final HouseholdRepository householdRepository;
     private final AlertEngineService alertEngineService;
+    private final com.watermanagement.repository.AlertRepository alertRepository;
 
     public UsageLogService(WaterUsageLogRepository usageLogRepository,
                            WaterMeterRepository meterRepository,
                            UserRepository userRepository,
                            ApartmentRepository apartmentRepository,
                            HouseholdRepository householdRepository,
-                           AlertEngineService alertEngineService) {
+                           AlertEngineService alertEngineService,
+                           com.watermanagement.repository.AlertRepository alertRepository) {
         this.usageLogRepository = usageLogRepository;
         this.meterRepository = meterRepository;
         this.userRepository = userRepository;
         this.apartmentRepository = apartmentRepository;
         this.householdRepository = householdRepository;
         this.alertEngineService = alertEngineService;
+        this.alertRepository = alertRepository;
     }
 
     @Transactional
@@ -307,5 +310,77 @@ public class UsageLogService {
             alertEngineService.evaluateReadingForAlerts(meter.getHousehold(), meter, date, reading);
         }
         return isUpdate;
+    }
+
+    @Transactional
+    public WaterUsageLogDetailResponse updateUsageLog(Long id, com.watermanagement.dto.UpdateUsageLogRequest request) {
+        WaterUsageLog log = usageLogRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Usage log with ID " + id + " not found"));
+
+        if (request.readingKl() != null) {
+            log.setMeterReadingKl(request.readingKl());
+        }
+        if (request.readingDate() != null) {
+            log.setReadingDate(request.readingDate());
+        }
+
+        log = usageLogRepository.save(log);
+
+        // Re-evaluate alerts for the household
+        WaterMeter meter = log.getMeter();
+        if (meter != null && meter.getHousehold() != null) {
+            Household household = meter.getHousehold();
+
+            // If the updated reading is <= 30.00, resolve prior high-usage alerts
+            if (log.getMeterReadingKl().compareTo(new BigDecimal("30.00")) <= 0) {
+                List<com.watermanagement.entity.Alert> alerts = alertRepository.findByHouseholdId(household.getId());
+                for (com.watermanagement.entity.Alert a : alerts) {
+                    if (!a.isResolved() && "HIGH_USAGE".equals(a.getAlertType())) {
+                        a.setResolved(true);
+                        alertRepository.save(a);
+                    }
+                }
+            }
+
+            // Trigger alert re-evaluation for anomalies or quotas
+            alertEngineService.evaluateReadingForAlerts(household, meter, log.getReadingDate(), log.getMeterReadingKl());
+        }
+
+        String householdName = (meter != null && meter.getHousehold() != null) ? meter.getHousehold().getHouseNumber() : "N/A";
+        String aptName = (meter != null && meter.getHousehold() != null && meter.getHousehold().getApartment() != null)
+                ? meter.getHousehold().getApartment().getName() : "N/A";
+        String meterNum = meter != null ? meter.getMeterNumber() : "MTR-" + log.getId();
+        boolean isOveruse = log.getMeterReadingKl().compareTo(new BigDecimal("25.00")) > 0;
+
+        return new WaterUsageLogDetailResponse(
+                log.getId(),
+                log.getReadingDate(),
+                householdName,
+                aptName,
+                meterNum,
+                log.getMeterReadingKl(),
+                isOveruse ? "Overuse" : "Normal",
+                isOveruse ? "red" : "green"
+        );
+    }
+
+    @Transactional
+    public void deleteUsageLog(Long id) {
+        WaterUsageLog log = usageLogRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Usage log with ID " + id + " not found"));
+        WaterMeter meter = log.getMeter();
+        Household household = meter != null ? meter.getHousehold() : null;
+
+        usageLogRepository.delete(log);
+
+        if (household != null) {
+            List<com.watermanagement.entity.Alert> alerts = alertRepository.findByHouseholdId(household.getId());
+            for (com.watermanagement.entity.Alert a : alerts) {
+                if (!a.isResolved() && "HIGH_USAGE".equals(a.getAlertType())) {
+                    a.setResolved(true);
+                    alertRepository.save(a);
+                }
+            }
+        }
     }
 }

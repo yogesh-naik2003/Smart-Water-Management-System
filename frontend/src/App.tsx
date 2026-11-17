@@ -7,7 +7,7 @@ import {
   FileBox, BarChart2, Settings, Loader2, LogOut, Download, Plus, CheckCircle, Sparkles,
   LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Key,
   TrendingUp, Award, Upload, DollarSign, Check, Calendar, Sliders, Truck,
-  Radio, Wrench, Sun, Moon, AlertTriangle
+  Radio, Wrench, Sun, Moon, AlertTriangle, Edit2, Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
@@ -484,9 +484,16 @@ const UsageLogsModule = () => {
   const [uploading, setUploading] = useState(false);
   const [report, setReport] = useState<any>(null);
   const [error, setError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
   const cachedLogs = clientCache.get('/api/usage-logs')?.data;
   const [logs, setLogs] = useState<any[]>(cachedLogs || []);
   const [loadingLogs, setLoadingLogs] = useState(!cachedLogs);
+
+  // Edit / Correct Reading State
+  const [editingLog, setEditingLog] = useState<any>(null);
+  const [editReadingKl, setEditReadingKl] = useState('');
+  const [editReadingDate, setEditReadingDate] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchLogs = (forceFresh = false) => {
     if (!cachedLogs && !logs.length) setLoadingLogs(true);
@@ -509,6 +516,7 @@ const UsageLogsModule = () => {
     if (!file) return;
     setUploading(true);
     setError('');
+    setActionSuccess('');
     setReport(null);
 
     const formData = new FormData();
@@ -519,8 +527,8 @@ const UsageLogsModule = () => {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setReport(response.data);
-      invalidateCache('/api/usage-logs');
-      invalidateCache('/api/dashboard');
+      clientCache.clear();
+      setActionSuccess(`Upload completed: recorded ${response.data.successfulRows} readings. Real-time anomaly engine evaluated all entries.`);
       fetchLogs(true);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to upload CSV file');
@@ -529,17 +537,135 @@ const UsageLogsModule = () => {
     }
   };
 
+  const handleStartEdit = (log: any) => {
+    setEditingLog(log);
+    setEditReadingKl(log.readingKl.toString());
+    setEditReadingDate(log.readingDate);
+    setError('');
+    setActionSuccess('');
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingLog) return;
+    setSavingEdit(true);
+    setError('');
+    try {
+      await axios.put(`/api/usage-logs/${editingLog.id}`, {
+        readingKl: parseFloat(editReadingKl),
+        readingDate: editReadingDate
+      });
+      clientCache.clear();
+      setActionSuccess(`Reading for Unit ${editingLog.household} updated successfully to ${editReadingKl} kL! Anomaly alerts and resident dashboards have been re-synchronized.`);
+      setEditingLog(null);
+      fetchLogs(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update reading.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteLog = async (logId: number, household: string) => {
+    if (!window.confirm(`Are you sure you want to delete the reading for Unit ${household}? This will recalculate household consumption.`)) {
+      return;
+    }
+    setError('');
+    setActionSuccess('');
+    try {
+      await axios.delete(`/api/usage-logs/${logId}`);
+      clientCache.clear();
+      setActionSuccess(`Erroneous reading LOG-${logId} removed. Household consumption recalculated.`);
+      fetchLogs(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete reading.');
+    }
+  };
+
   return (
     <motion.div className="dashboard-scroll" initial="initial" animate="animate" exit="exit" variants={pageVariants}>
       <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
         <div>
           <h2>Usage Logs & Ingestion</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Bulk import smart meter readings and audit real consumption logs</p>
+          <p style={{ color: 'var(--text-muted)' }}>Audit, correct, or bulk import smart meter readings and synchronize resident dashboards</p>
         </div>
         <button className="btn-secondary" onClick={() => fetchLogs(true)}>
           <RefreshCw size={16} /> Refresh Logs
         </button>
       </div>
+
+      {actionSuccess && (
+        <div style={{ color: '#065f46', backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.85rem 1rem', borderRadius: '0.5rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.9rem' }}>
+          <CheckCircle size={18} color="#10b981" /> {actionSuccess}
+        </div>
+      )}
+
+      {error && (
+        <div style={{ color: '#991b1b', backgroundColor: '#fef2f2', border: '1px solid #fecaca', padding: '0.85rem 1rem', borderRadius: '0.5rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.9rem' }}>
+          <AlertCircle size={18} color="#dc2626" /> {error}
+        </div>
+      )}
+
+      {/* Edit Reading Modal Dialog */}
+      {editingLog && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div className="card" style={{ maxWidth: 480, width: '100%', padding: '1.75rem', background: '#ffffff', borderRadius: '12px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                Correct Reading &bull; Unit {editingLog.household}
+              </h3>
+              <span className="log-id">LOG-{editingLog.id}</span>
+            </div>
+            <p style={{ fontSize: '0.82rem', color: '#64748b', marginBottom: '1.25rem', lineHeight: 1.4 }}>
+              Updating this reading updates PostgreSQL, re-evaluates the 2-sigma anomaly & threshold engine, resolves false alarms, and syncs the resident dashboard.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '0.35rem' }}>Meter Reading (kL)</label>
+                <input 
+                  type="number" 
+                  step="0.01"
+                  min="0"
+                  value={editReadingKl}
+                  onChange={(e) => setEditReadingKl(e.target.value)}
+                  style={{ width: '100%', padding: '0.55rem', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 600 }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '0.35rem' }}>Reading Date</label>
+                <input 
+                  type="date" 
+                  value={editReadingDate}
+                  onChange={(e) => setEditReadingDate(e.target.value)}
+                  style={{ width: '100%', padding: '0.55rem', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.9rem' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+              <button 
+                type="button" 
+                className="btn-secondary" 
+                onClick={() => setEditingLog(null)}
+                disabled={savingEdit}
+              >
+                Cancel
+              </button>
+              <button 
+                type="button" 
+                className="btn-primary" 
+                onClick={handleSaveEdit}
+                disabled={savingEdit || !editReadingKl}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+                Save &amp; Sync Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: '2rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <h3>Bulk Upload CSV Readings</h3>
@@ -558,8 +684,6 @@ const UsageLogsModule = () => {
             {uploading ? <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} /> : 'Upload Meter Readings'}
           </button>
         </div>
-
-        {error && <div style={{ color: 'white', backgroundColor: '#ef4444', padding: '0.75rem', borderRadius: '0.5rem', marginTop: '1rem' }}>{error}</div>}
 
         {report && (
           <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: 'rgba(56, 189, 248, 0.1)', borderRadius: '0.5rem', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
@@ -585,7 +709,7 @@ const UsageLogsModule = () => {
       <div className="card" style={{ padding: '0' }}>
         <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Historical Water Usage Logs</h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Real rows persisted in PostgreSQL</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Real rows persisted in PostgreSQL. Click Edit or Delete to correct mistaken readings.</p>
         </div>
         <div className="table-container">
           {loadingLogs ? (
@@ -607,6 +731,7 @@ const UsageLogsModule = () => {
                   <th>Meter Number</th>
                   <th style={{ textAlign: 'right' }}>Reading (kL)</th>
                   <th style={{ textAlign: 'center' }}>Status</th>
+                  <th style={{ textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -620,6 +745,46 @@ const UsageLogsModule = () => {
                     <td style={{ textAlign: 'right', fontWeight: 600 }}>{log.readingKl} kL</td>
                     <td style={{ textAlign: 'center' }}>
                       <span className={`tag ${log.tagColor || 'green'}`}>{log.status}</span>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'center' }}>
+                        <button
+                          onClick={() => handleStartEdit(log)}
+                          title="Edit & Correct Reading"
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            background: '#f8fafc',
+                            color: '#0284c7',
+                            borderRadius: '6px',
+                            padding: '4px 8px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '0.75rem',
+                            fontWeight: 600
+                          }}
+                        >
+                          <Edit2 size={12} /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteLog(log.id, log.household)}
+                          title="Delete Erroneous Reading"
+                          style={{
+                            border: '1px solid #fecaca',
+                            background: '#fef2f2',
+                            color: '#dc2626',
+                            borderRadius: '6px',
+                            padding: '4px 8px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            fontSize: '0.75rem'
+                          }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

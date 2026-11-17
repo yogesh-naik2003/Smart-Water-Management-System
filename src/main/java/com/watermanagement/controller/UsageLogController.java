@@ -61,4 +61,17 @@ public class UsageLogController {
                 .contentType(org.springframework.http.MediaType.parseMediaType("text/csv"))
                 .body(bytes);
     }
+
+    @PutMapping("/usage-logs/{id}")
+    public com.watermanagement.dto.WaterUsageLogDetailResponse updateUsageLog(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody com.watermanagement.dto.UpdateUsageLogRequest request) {
+        return usageLogService.updateUsageLog(id, request);
+    }
+
+    @DeleteMapping("/usage-logs/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUsageLog(@PathVariable("id") Long id) {
+        usageLogService.deleteUsageLog(id);
+    }
 }
