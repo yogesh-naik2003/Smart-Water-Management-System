@@ -76,6 +76,12 @@ export function prefetchCoreData() {
   }
 }
 
+// Support dynamic API base URL for cloud deployments (e.g., Render, Railway)
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+if (API_BASE_URL) {
+  axios.defaults.baseURL = API_BASE_URL;
+}
+
 // Automatically attach Bearer token to all requests
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
