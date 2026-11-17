@@ -1,5 +1,7 @@
 package com.watermanagement.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -9,6 +11,7 @@ import java.math.BigDecimal;
 @Service
 public class EmailService {
 
+    private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
     private final JavaMailSender emailSender;
 
     public EmailService(JavaMailSender emailSender) {
@@ -16,6 +19,7 @@ public class EmailService {
     }
 
     public void sendEmail(String to, String subject, String text) {
+        logger.info("Dispatching email notification to [{}], Subject: [{}]", to, subject);
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom("noreply@waterapp.com");
@@ -23,8 +27,9 @@ public class EmailService {
             message.setSubject(subject);
             message.setText(text);
             emailSender.send(message);
+            logger.info("Email successfully sent to [{}]", to);
         } catch (Exception e) {
-            System.err.println("Failed to send email to " + to + ": " + e.getMessage());
+            logger.warn("SMTP email notification to [{}] failed: {}. (Expected if SMTP server is unconfigured or in offline environment)", to, e.getMessage());
         }
     }
 
