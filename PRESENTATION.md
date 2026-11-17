@@ -1,4 +1,4 @@
-# ðŸ’§ AquaTrack: Smart Water Usage Monitoring & Automated Billing Management Platform
+# AquaTrack: Smart Water Usage Monitoring & Automated Billing Management Platform
 ## Final Capstone Project Presentation Deck (Weeks 7 & 8 Finalization)
 **Presenter / Student:** Yogesh Naik (Batch 4)  
 **Track:** Full-Stack Enterprise Java & React  

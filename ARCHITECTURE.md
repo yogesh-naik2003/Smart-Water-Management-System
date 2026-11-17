@@ -1,4 +1,4 @@
-# ðŸ—ï¸  AquaTrack: System Architecture & Technical Specification
+# AquaTrack: System Architecture & Technical Specification
 
 This document details the architectural blueprint, data model, billing engine algorithms, deployment configurations, and API interfaces for the **Smart Water Usage Monitoring and Automated Billing Management Platform**.
 
